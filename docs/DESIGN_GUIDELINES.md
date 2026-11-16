@@ -58,3 +58,4 @@ LifeLink is designed to function and feel like an authentic healthcare and clini
 12. **Preserve Existing Architecture and Incremental Consistency**
     - Build incrementally without rewriting established components unnecessarily.
     - Every new view (requisition, batch registry, facility profile) must inherit this exact design language so LifeLink feels unified, dependable, and production-ready.
+

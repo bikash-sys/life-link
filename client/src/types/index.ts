@@ -4,6 +4,37 @@ export type InventoryHealthStatus = 'Healthy' | 'Low' | 'Critical';
 
 export type MedicineStatus = 'Available' | 'Low' | 'Critical' | 'Out of Stock';
 
+export type BatchStatus = 'AVAILABLE' | 'RESERVED' | 'EXPIRED' | 'QUARANTINED';
+
+export interface BloodComponent {
+  id: string;
+  code: string;
+  name: string;
+  defaultShelfLifeDays: number;
+  storageTempCelsius: string;
+  description?: string | null;
+}
+
+export interface BloodBatchItem {
+  id: string;
+  batchNumber: string;
+  facilityId: string;
+  facilityName: string;
+  componentId: string;
+  componentCode: string;
+  componentName: string;
+  bloodGroup: BloodGroup;
+  totalUnits: number;
+  reservedUnits: number;
+  availableUnits: number;
+  collectionDate: string; // ISO date string YYYY-MM-DD
+  expiryDate: string;     // ISO date string YYYY-MM-DD
+  storageLocation: string;
+  status: BatchStatus;
+  healthStatus: InventoryHealthStatus;
+  notes?: string;
+}
+
 export interface BloodGroupSummary {
   bloodGroup: BloodGroup;
   units: number;
@@ -49,4 +80,3 @@ export interface UserProfile {
   facilityName: string;
   facilityCity: string;
 }
-

@@ -1,4 +1,5 @@
 import React from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Activity,
   LayoutDashboard,
@@ -27,6 +28,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   activeNav = 'dashboard',
   onSelectNav,
 }) => {
+  const navigate = useNavigate();
   const { user, logout } = useAuth();
 
   const navigationItems = [
@@ -40,6 +42,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
   ];
 
   const handleNavClick = (id: string) => {
+    if (id === 'dashboard') {
+      navigate('/dashboard');
+    } else if (id === 'blood-inventory') {
+      navigate('/blood-inventory');
+    }
+
     if (onSelectNav) {
       onSelectNav(id);
     }
