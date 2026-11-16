@@ -144,6 +144,7 @@ npm run build
 ---
 
 ## 📖 Academic Documentation Links
+- [Healthcare Product Design Guidelines](docs/DESIGN_GUIDELINES.md)
 - [Frontend Foundation & Dashboard Specification (Stage 5)](docs/FRONTEND_FOUNDATION_DASHBOARD.md)
 - [Academic Scope Proposal (AP & DE Checklists)](docs/academic/scope_proposal.md)
 - [Preliminary Draft ER Diagram](docs/database/draft_er_diagram.md)

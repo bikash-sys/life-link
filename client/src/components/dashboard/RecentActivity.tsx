@@ -45,8 +45,7 @@ export const RecentActivity: React.FC<RecentActivityProps> = ({ activities }) =>
           </div>
         </div>
         <div className="section-meta-pill">
-          <span className="live-dot" aria-hidden="true" />
-          <span className="text-muted-tag">Audit Stream Active</span>
+          <span className="text-muted-tag">Last 5 facility events</span>
         </div>
       </div>
 

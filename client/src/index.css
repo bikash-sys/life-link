@@ -1433,14 +1433,6 @@ a {
   line-height: 1.4;
 }
 
-.live-dot {
-  display: inline-block;
-  width: 7px;
-  height: 7px;
-  background-color: var(--green-dot);
-  border-radius: 50%;
-}
-
 /* ============================================================================
    RESPONSIVE MEDIA QUERIES
    ============================================================================ */
