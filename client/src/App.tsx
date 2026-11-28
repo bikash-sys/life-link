@@ -1,9 +1,25 @@
 import React, { useState, useEffect } from 'react';
-import { Activity, ShieldAlert, CheckCircle2, Server, Globe, Database, ArrowRight } from 'lucide-react';
+import {
+  Activity,
+  ShieldAlert,
+  CheckCircle2,
+  Server,
+  ClipboardList,
+  PlusCircle,
+  Building2,
+} from 'lucide-react';
+import { apiClient, getStoredToken, setStoredToken } from './api/client';
+import { AuthUser } from './types/api';
+import { AuthPanel } from './components/AuthPanel';
+import { RequestForm } from './components/RequestForm';
+import { MyRequestsView } from './components/MyRequestsView';
+import { FacilityDashboard } from './components/FacilityDashboard';
 
 const API_URL = import.meta.env.VITE_API_BASE_URL
   ? import.meta.env.VITE_API_BASE_URL.replace(/\/api$/, '')
   : 'http://localhost:5001';
+
+type ActiveTab = 'overview' | 'new-request' | 'my-requests' | 'facility-dashboard';
 
 export const App: React.FC = () => {
   const [serverHealth, setServerHealth] = useState<{
@@ -12,6 +28,9 @@ export const App: React.FC = () => {
     timestamp?: string;
   } | null>(null);
   const [checkingServer, setCheckingServer] = useState(false);
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [activeTab, setActiveTab] = useState<ActiveTab>('overview');
+  const [refreshTrigger, setRefreshTrigger] = useState(0);
 
   const checkBackend = async () => {
     setCheckingServer(true);
@@ -32,7 +51,7 @@ export const App: React.FC = () => {
 
   useEffect(() => {
     let isMounted = true;
-    const initialCheck = async () => {
+    const init = async () => {
       setCheckingServer(true);
       try {
         const res = await fetch(`${API_URL}/health`);
@@ -47,13 +66,24 @@ export const App: React.FC = () => {
       } finally {
         if (isMounted) setCheckingServer(false);
       }
+
+      if (getStoredToken()) {
+        try {
+          const me = await apiClient.getMe();
+          if (isMounted) setUser(me);
+        } catch {
+          setStoredToken(null);
+        }
+      }
     };
 
-    initialCheck();
+    void init();
     return () => {
       isMounted = false;
     };
   }, []);
+
+  const isStaffOrAdmin = user?.role === 'FACILITY_STAFF' || user?.role === 'ADMIN';
 
   return (
     <div className="app-container">
@@ -62,7 +92,7 @@ export const App: React.FC = () => {
           <Activity size={32} color="#ffffff" />
         </div>
         <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
             <h1 className="brand-title">LifeLink</h1>
             <span className="brand-badge">
               <CheckCircle2 size={13} />
@@ -75,98 +105,148 @@ export const App: React.FC = () => {
         </div>
       </header>
 
+      <AuthPanel
+        user={user}
+        onAuthChange={(nextUser) => {
+          setUser(nextUser);
+          if (!nextUser) {
+            setActiveTab('overview');
+          } else if (nextUser.role === 'FACILITY_STAFF' || nextUser.role === 'ADMIN') {
+            setActiveTab('facility-dashboard');
+          } else {
+            setActiveTab('new-request');
+          }
+        }}
+      />
+
+      <nav className="main-nav" aria-label="Primary Navigation">
+        <button
+          type="button"
+          className={`nav-pill ${activeTab === 'overview' ? 'active' : ''}`}
+          onClick={() => setActiveTab('overview')}
+        >
+          <Server size={15} />
+          System Overview
+        </button>
+        {user && (
+          <>
+            <button
+              type="button"
+              className={`nav-pill ${activeTab === 'new-request' ? 'active' : ''}`}
+              onClick={() => setActiveTab('new-request')}
+            >
+              <PlusCircle size={15} />
+              New Request
+            </button>
+            <button
+              type="button"
+              className={`nav-pill ${activeTab === 'my-requests' ? 'active' : ''}`}
+              onClick={() => setActiveTab('my-requests')}
+            >
+              <ClipboardList size={15} />
+              My Requests
+            </button>
+            {isStaffOrAdmin && (
+              <button
+                type="button"
+                className={`nav-pill ${activeTab === 'facility-dashboard' ? 'active' : ''}`}
+                onClick={() => setActiveTab('facility-dashboard')}
+              >
+                <Building2 size={15} />
+                Facility Dashboard
+              </button>
+            )}
+          </>
+        )}
+      </nav>
+
       <main>
-        <section className="hero-card">
-          <h2 style={{ fontSize: '1.4rem', fontWeight: 700, marginBottom: '0.75rem' }}>
-            System Foundation Ready
-          </h2>
-          <p className="hero-description">
-            Welcome to LifeLink. The project foundation has been successfully initialized on the
-            shared <code>main</code> branch with full TypeScript support, a unified monorepo structure,
-            and dedicated application and database workspaces.
-          </p>
+        {activeTab === 'overview' && (
+          <section className="hero-card">
+            <h2 style={{ fontSize: '1.4rem', fontWeight: 700, marginBottom: '0.75rem' }}>
+              Request & Inventory Coordination Network
+            </h2>
+            <p className="hero-description">
+              LifeLink connects patients, healthcare providers, and verified facilities for
+              real-time blood compatibility matching, medicine availability discovery, and
+              atomic request fulfilment.
+            </p>
 
-          <div className="status-grid">
-            <div className="status-card">
-              <div className="card-header">
-                <span className="card-label">Client App</span>
-                <span className="pill-online">
-                  <span className="pulse-dot"></span>
-                  Active
-                </span>
-              </div>
-              <div className="card-value">React 18 + Vite</div>
-              <div className="card-subtext">Port 5173 • TypeScript</div>
-            </div>
-
-            <div className="status-card">
-              <div className="card-header">
-                <span className="card-label">Server API</span>
-                {serverHealth?.status === 'ok' ? (
+            <div className="status-grid">
+              <div className="status-card">
+                <div className="card-header">
+                  <span className="card-label">Client App</span>
                   <span className="pill-online">
                     <span className="pulse-dot"></span>
-                    Connected
+                    Active
                   </span>
-                ) : (
-                  <span style={{ fontSize: '0.75rem', color: '#94a3b8' }}>
-                    {checkingServer ? 'Checking...' : 'Standby'}
-                  </span>
-                )}
+                </div>
+                <div className="card-value">React 18 + Vite</div>
+                <div className="card-subtext">Port 5173 • TypeScript</div>
               </div>
-              <div className="card-value">Express API</div>
-              <div className="card-subtext">
-                {serverHealth?.status === 'ok'
-                  ? `${serverHealth.service} (${serverHealth.status})`
-                  : `${API_URL}/health`}
+
+              <div className="status-card">
+                <div className="card-header">
+                  <span className="card-label">Server API</span>
+                  {serverHealth?.status === 'ok' ? (
+                    <span className="pill-online">
+                      <span className="pulse-dot"></span>
+                      Connected
+                    </span>
+                  ) : (
+                    <span style={{ fontSize: '0.75rem', color: '#94a3b8' }}>
+                      {checkingServer ? 'Checking...' : 'Standby'}
+                    </span>
+                  )}
+                </div>
+                <div className="card-value">Express API</div>
+                <div className="card-subtext">
+                  {serverHealth?.status === 'ok'
+                    ? `${serverHealth.service} (${serverHealth.status})`
+                    : `${API_URL}/health`}
+                </div>
               </div>
             </div>
 
-            <div className="status-card">
-              <div className="card-header">
-                <span className="card-label">Repository Branch</span>
-                <span className="pill-online" style={{ color: '#38bdf8' }}>
-                  <Database size={12} />
-                  origin/main
-                </span>
-              </div>
-              <div className="card-value">Direct Collaboration</div>
-              <div className="card-subtext">Two-Developer Academic Plan</div>
+            <div className="actions-row">
+              <button
+                className="btn-primary"
+                onClick={checkBackend}
+                disabled={checkingServer}
+                id="check-health-btn"
+              >
+                <Server size={16} />
+                {checkingServer ? 'Pinging Server...' : 'Ping API Health Endpoint'}
+              </button>
             </div>
-          </div>
+          </section>
+        )}
 
-          <div className="disclaimer-banner">
-            <ShieldAlert size={20} style={{ flexShrink: 0, marginTop: '2px' }} />
-            <div>
-              <strong>Medical Safety Notice:</strong> LifeLink displays reported facility
-              availability for informational coordination only. It does not guarantee live
-              physical supply and does not replace emergency clinical assessment or professional
-              cross-matching.
-            </div>
-          </div>
+        {user && activeTab === 'new-request' && (
+          <RequestForm
+            onCreated={() => {
+              setRefreshTrigger((n) => n + 1);
+            }}
+          />
+        )}
 
-          <div className="actions-row">
-            <button
-              className="btn-primary"
-              onClick={checkBackend}
-              disabled={checkingServer}
-              id="check-health-btn"
-            >
-              <Server size={16} />
-              {checkingServer ? 'Pinging Server...' : 'Ping API Health Endpoint'}
-            </button>
-            <a
-              href="https://github.com/bikash-sys/life-link"
-              target="_blank"
-              rel="noreferrer"
-              className="btn-secondary"
-              style={{ textDecoration: 'none' }}
-            >
-              <Globe size={16} />
-              View GitHub Repository
-              <ArrowRight size={14} />
-            </a>
+        {user && activeTab === 'my-requests' && (
+          <MyRequestsView refreshTrigger={refreshTrigger} />
+        )}
+
+        {user && isStaffOrAdmin && activeTab === 'facility-dashboard' && (
+          <FacilityDashboard user={user} />
+        )}
+
+        <div className="disclaimer-banner" style={{ marginTop: '1.5rem' }}>
+          <ShieldAlert size={20} style={{ flexShrink: 0, marginTop: '2px' }} />
+          <div>
+            <strong>Medical Safety Notice:</strong> LifeLink displays reported facility
+            availability for informational coordination only. It does not guarantee live
+            physical supply and does not replace emergency clinical assessment or professional
+            cross-matching.
           </div>
-        </section>
+        </div>
       </main>
     </div>
   );

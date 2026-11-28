@@ -12,6 +12,10 @@ import {
   listFacilityMedicineInventoryHandler,
 } from '../controllers/inventory.controller.js';
 import {
+  listFacilityRequestsHandler,
+  getFacilityTransactionsHandler,
+} from '../controllers/request.controller.js';
+import {
   authenticate,
   requireAuth,
   requireRoles,
@@ -26,6 +30,10 @@ router.get('/:id', getFacilityByIdHandler);
 // Facility-specific inventory discovery endpoints
 router.get('/:facilityId/blood-inventory', listFacilityBloodInventoryHandler);
 router.get('/:facilityId/medicine-inventory', listFacilityMedicineInventoryHandler);
+
+// Facility-specific request & transaction management (Facility Staff & Admin)
+router.get('/:facilityId/requests', authenticate, requireAuth, listFacilityRequestsHandler);
+router.get('/:facilityId/transactions', authenticate, requireAuth, getFacilityTransactionsHandler);
 
 // Authenticated facility management
 router.post('/', authenticate, requireAuth, createFacilityHandler);

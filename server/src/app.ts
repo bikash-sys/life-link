@@ -7,6 +7,8 @@ import bloodComponentRoutes from './routes/bloodComponent.routes.js';
 import bloodInventoryRoutes from './routes/bloodInventory.routes.js';
 import medicineRoutes from './routes/medicine.routes.js';
 import medicineInventoryRoutes from './routes/medicineInventory.routes.js';
+import requestRoutes from './routes/request.routes.js';
+import matchingRoutes from './routes/matching.routes.js';
 import { errorHandler } from './middleware/errorHandler.middleware.js';
 
 dotenv.config();
@@ -43,6 +45,8 @@ app.use('/api/blood-components', bloodComponentRoutes);
 app.use('/api/blood-inventory', bloodInventoryRoutes);
 app.use('/api/medicines', medicineRoutes);
 app.use('/api/medicine-inventory', medicineInventoryRoutes);
+app.use('/api/requests', requestRoutes);
+app.use('/api/matching', matchingRoutes);
 
 // Catch-all 404 handler for unmapped routes
 app.use((_req: Request, res: Response) => {

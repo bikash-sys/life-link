@@ -72,9 +72,11 @@ enum UrgencyLevel {
 
 enum RequestStatus {
   PENDING
+  APPROVED
   RESERVED
   PARTIALLY_FULFILLED
   FULFILLED
+  REJECTED
   CANCELLED
   EXPIRED
 
