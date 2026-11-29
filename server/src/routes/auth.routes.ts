@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import {
   registerHandler,
+  registerHospitalHandler,
   loginHandler,
   getMeHandler,
 } from '../controllers/auth.controller.js';
@@ -10,6 +11,7 @@ const router = Router();
 
 // Public Authentication Endpoints
 router.post('/register', registerHandler);
+router.post('/register-hospital', registerHospitalHandler);
 router.post('/login', loginHandler);
 
 // Protected Identity & Profile Endpoint

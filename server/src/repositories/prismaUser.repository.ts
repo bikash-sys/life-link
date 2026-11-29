@@ -1,4 +1,4 @@
-import { IUserRepository, UserRecord } from '../types/user.types.js';
+import { IUserRepository, UserRecord, HospitalApprovalStatus } from '../types/user.types.js';
 import { getPrismaClient } from '../db/prisma.js';
 
 export class PrismaUserRepository implements IUserRepository {
@@ -20,6 +20,10 @@ export class PrismaUserRepository implements IUserRepository {
       phone: user.phone,
       role: user.role,
       facilityId: user.facilityId,
+      hospitalName: user.hospitalName,
+      contactPerson: user.contactPerson,
+      address: user.address,
+      approvalStatus: user.approvalStatus,
       createdAt: user.createdAt,
       updatedAt: user.updatedAt,
     };
@@ -38,6 +42,10 @@ export class PrismaUserRepository implements IUserRepository {
       phone: user.phone,
       role: user.role,
       facilityId: user.facilityId,
+      hospitalName: user.hospitalName,
+      contactPerson: user.contactPerson,
+      address: user.address,
+      approvalStatus: user.approvalStatus,
       createdAt: user.createdAt,
       updatedAt: user.updatedAt,
     };
@@ -54,6 +62,10 @@ export class PrismaUserRepository implements IUserRepository {
         phone: userData.phone.trim(),
         role: userData.role,
         facilityId: userData.facilityId || null,
+        hospitalName: userData.hospitalName || null,
+        contactPerson: userData.contactPerson || null,
+        address: userData.address || null,
+        approvalStatus: userData.approvalStatus || (userData.role === 'HOSPITAL' ? 'PENDING' : 'APPROVED'),
       },
     });
     return {
@@ -64,9 +76,64 @@ export class PrismaUserRepository implements IUserRepository {
       phone: user.phone,
       role: user.role,
       facilityId: user.facilityId,
+      hospitalName: user.hospitalName,
+      contactPerson: user.contactPerson,
+      address: user.address,
+      approvalStatus: user.approvalStatus,
       createdAt: user.createdAt,
       updatedAt: user.updatedAt,
     };
+  }
+
+  public async update(
+    id: string,
+    updates: Partial<Omit<UserRecord, 'id' | 'createdAt' | 'updatedAt'>>
+  ): Promise<UserRecord> {
+    const user = await this.prisma.user.update({
+      where: { id },
+      data: updates,
+    });
+    return {
+      id: user.id,
+      email: user.email,
+      passwordHash: user.passwordHash,
+      fullName: user.fullName,
+      phone: user.phone,
+      role: user.role,
+      facilityId: user.facilityId,
+      hospitalName: user.hospitalName,
+      contactPerson: user.contactPerson,
+      address: user.address,
+      approvalStatus: user.approvalStatus,
+      createdAt: user.createdAt,
+      updatedAt: user.updatedAt,
+    };
+  }
+
+  public async findHospitals(status?: HospitalApprovalStatus): Promise<UserRecord[]> {
+    const users = await this.prisma.user.findMany({
+      where: {
+        role: 'HOSPITAL',
+        ...(status ? { approvalStatus: status } : {}),
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    return users.map((user) => ({
+      id: user.id,
+      email: user.email,
+      passwordHash: user.passwordHash,
+      fullName: user.fullName,
+      phone: user.phone,
+      role: user.role,
+      facilityId: user.facilityId,
+      hospitalName: user.hospitalName,
+      contactPerson: user.contactPerson,
+      address: user.address,
+      approvalStatus: user.approvalStatus,
+      createdAt: user.createdAt,
+      updatedAt: user.updatedAt,
+    }));
   }
 
   public async clear(): Promise<void> {

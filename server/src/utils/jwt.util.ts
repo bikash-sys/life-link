@@ -1,11 +1,13 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import { UserRole } from '../types/auth.types.js';
+import { UserRole, HospitalApprovalStatus } from '../types/auth.types.js';
 
 export interface JwtPayload {
   id: string;
   email: string;
   role: UserRole;
   facilityId?: string | null;
+  hospitalName?: string | null;
+  approvalStatus?: HospitalApprovalStatus | null;
   iat?: number;
   exp?: number;
 }
@@ -55,6 +57,8 @@ export function signToken(
     email: payload.email,
     role: payload.role,
     facilityId: payload.facilityId,
+    hospitalName: payload.hospitalName,
+    approvalStatus: payload.approvalStatus,
     iat: now,
     exp: now + expiresInSeconds,
   };

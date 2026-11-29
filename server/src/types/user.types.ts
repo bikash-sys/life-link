@@ -1,4 +1,6 @@
-import { UserRole } from './auth.types.js';
+import { UserRole, HospitalApprovalStatus } from './auth.types.js';
+
+export { HospitalApprovalStatus };
 
 export interface UserRecord {
   id: string;
@@ -8,6 +10,10 @@ export interface UserRecord {
   phone: string;
   role: UserRole;
   facilityId?: string | null;
+  hospitalName?: string | null;
+  contactPerson?: string | null;
+  address?: string | null;
+  approvalStatus?: HospitalApprovalStatus | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -25,5 +31,7 @@ export interface IUserRepository {
   findByEmail(email: string): Promise<UserRecord | null>;
   findById(id: string): Promise<UserRecord | null>;
   create(userData: Omit<UserRecord, 'id' | 'createdAt' | 'updatedAt'>): Promise<UserRecord>;
+  update(id: string, updates: Partial<Omit<UserRecord, 'id' | 'createdAt' | 'updatedAt'>>): Promise<UserRecord>;
+  findHospitals(status?: HospitalApprovalStatus): Promise<UserRecord[]>;
   clear(): Promise<void>;
 }

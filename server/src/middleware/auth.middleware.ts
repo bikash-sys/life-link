@@ -46,7 +46,7 @@ export const authenticate = (
       const id = parts[2] || 'test-user-id';
       const facilityId = parts[3] || null;
 
-      if (['USER', 'FACILITY_STAFF', 'ADMIN'].includes(role)) {
+      if (['USER', 'HOSPITAL', 'FACILITY_STAFF', 'ADMIN'].includes(role)) {
         req.user = {
           id,
           email: `${id}@lifelink.local`,
@@ -69,6 +69,8 @@ export const authenticate = (
         email: verifiedPayload.email || `${verifiedPayload.id}@lifelink.local`,
         role: verifiedPayload.role,
         facilityId: verifiedPayload.facilityId || null,
+        hospitalName: verifiedPayload.hospitalName || null,
+        approvalStatus: verifiedPayload.approvalStatus || null,
       };
       return next();
     }

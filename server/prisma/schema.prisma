@@ -8,10 +8,19 @@ datasource db {
 
 enum UserRole {
   USER
+  HOSPITAL
   FACILITY_STAFF
   ADMIN
 
   @@map("user_role")
+}
+
+enum HospitalApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+
+  @@map("hospital_approval_status")
 }
 
 enum FacilityType {
@@ -72,9 +81,11 @@ enum UrgencyLevel {
 
 enum RequestStatus {
   PENDING
+  APPROVED
   RESERVED
   PARTIALLY_FULFILLED
   FULFILLED
+  REJECTED
   CANCELLED
   EXPIRED
 
@@ -96,9 +107,13 @@ model User {
   passwordHash String    @map("password_hash")
   fullName     String    @map("full_name")
   phone        String
-  role         UserRole  @default(USER)
-  facilityId   String?   @map("facility_id")
-  createdAt    DateTime  @default(now()) @map("created_at")
+  role         UserRole                @default(USER)
+  facilityId   String?                 @map("facility_id")
+  hospitalName   String?               @map("hospital_name")
+  contactPerson  String?               @map("contact_person")
+  address        String?               @map("address")
+  approvalStatus HospitalApprovalStatus? @default(APPROVED) @map("approval_status")
+  createdAt    DateTime                @default(now()) @map("created_at")
   updatedAt    DateTime  @updatedAt @map("updated_at")
 
   facility     Facility? @relation("StaffFacility", fields: [facilityId], references: [id], onDelete: SetNull)

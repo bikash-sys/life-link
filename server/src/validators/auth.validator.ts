@@ -43,5 +43,44 @@ export const loginSchema = z
   })
   .strict();
 
+export const registerHospitalSchema = z
+  .object({
+    hospitalName: z
+      .string()
+      .trim()
+      .min(2, 'Hospital name must be at least 2 characters')
+      .max(150, 'Hospital name cannot exceed 150 characters'),
+    email: z
+      .string()
+      .trim()
+      .toLowerCase()
+      .min(1, 'Email is required')
+      .email('Please provide a valid email address'),
+    contactPerson: z
+      .string()
+      .trim()
+      .min(2, 'Contact person name must be at least 2 characters')
+      .max(100, 'Contact person name cannot exceed 100 characters'),
+    phone: z
+      .string()
+      .trim()
+      .min(7, 'Phone number must be at least 7 characters')
+      .max(30, 'Phone number cannot exceed 30 characters'),
+    address: z
+      .string()
+      .trim()
+      .min(5, 'Address must be at least 5 characters')
+      .max(255, 'Address cannot exceed 255 characters'),
+    password: z
+      .string()
+      .min(8, 'Password must be at least 8 characters long')
+      .max(128, 'Password cannot exceed 128 characters')
+      .regex(/[A-Z]/, 'Password must contain at least one uppercase letter')
+      .regex(/[a-z]/, 'Password must contain at least one lowercase letter')
+      .regex(/[0-9]/, 'Password must contain at least one number'),
+  })
+  .strict();
+
 export type RegisterInput = z.infer<typeof registerSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
+export type RegisterHospitalInput = z.infer<typeof registerHospitalSchema>;

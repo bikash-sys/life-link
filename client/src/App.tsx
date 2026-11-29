@@ -4,6 +4,7 @@ import { AuthProvider } from './context/AuthContext';
 import { LoginPage } from './pages/LoginPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { BloodInventoryPage } from './pages/BloodInventoryPage';
+import { AdminDashboardPage } from './pages/AdminDashboardPage';
 
 export const App: React.FC = () => {
   return (
@@ -11,6 +12,7 @@ export const App: React.FC = () => {
       <BrowserRouter>
         <Routes>
           <Route path="/login" element={<LoginPage />} />
+          <Route path="/admin" element={<AdminDashboardPage />} />
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/blood-inventory" element={<BloodInventoryPage />} />
           <Route path="/" element={<Navigate to="/dashboard" replace />} />

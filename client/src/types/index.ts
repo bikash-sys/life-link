@@ -72,11 +72,34 @@ export interface DashboardStat {
   badgeType: 'neutral' | 'warning' | 'critical' | 'success';
 }
 
+export type UserRole = 'USER' | 'HOSPITAL' | 'ADMIN' | 'FACILITY_STAFF';
+
+export type HospitalApprovalStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
+
 export interface UserProfile {
   id: string;
   name: string;
   email: string;
-  role: 'FACILITY_ADMIN' | 'PHARMACIST' | 'VOLUNTEER';
-  facilityName: string;
-  facilityCity: string;
+  role: 'USER' | 'HOSPITAL' | 'ADMIN' | 'FACILITY_STAFF' | 'FACILITY_ADMIN' | 'PHARMACIST' | 'VOLUNTEER';
+  facilityName?: string;
+  facilityCity?: string;
+  hospitalName?: string | null;
+  contactPerson?: string | null;
+  address?: string | null;
+  approvalStatus?: HospitalApprovalStatus | null;
+}
+
+export interface HospitalApplication {
+  id: string;
+  email: string;
+  fullName: string;
+  phone: string;
+  role: UserRole;
+  facilityId?: string | null;
+  hospitalName?: string | null;
+  contactPerson?: string | null;
+  address?: string | null;
+  approvalStatus: HospitalApprovalStatus;
+  createdAt: string;
+  updatedAt?: string;
 }
