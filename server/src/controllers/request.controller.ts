@@ -14,7 +14,7 @@ import { MatchingService } from '../services/matching.service.js';
 
 const requestService = new RequestService();
 const matchingService = new MatchingService();
-const uuidSchema = z.string().uuid('Invalid resource ID format');
+const uuidSchema = z.string().guid('Invalid resource ID format');
 
 export const createRequestHandler = async (
   req: Request,

@@ -54,8 +54,8 @@ export const createBloodComponentSchema = z.object({
 // Blood Inventory Batch Creation Schema
 export const createBloodBatchSchema = z
   .object({
-    facilityId: z.string().uuid('Facility ID must be a valid UUID'),
-    componentId: z.string().uuid('Component ID must be a valid UUID'),
+    facilityId: z.string().guid('Facility ID must be a valid UUID'),
+    componentId: z.string().guid('Component ID must be a valid UUID'),
     bloodGroup: bloodGroupEnum,
     batchNumber: z
       .string()
@@ -142,8 +142,8 @@ export const updateMedicineSchema = createMedicineSchema.partial();
 // Medicine Inventory Batch Creation Schema
 export const createMedicineBatchSchema = z
   .object({
-    facilityId: z.string().uuid('Facility ID must be a valid UUID'),
-    medicineId: z.string().uuid('Medicine ID must be a valid UUID'),
+    facilityId: z.string().guid('Facility ID must be a valid UUID'),
+    medicineId: z.string().guid('Medicine ID must be a valid UUID'),
     batchNumber: z
       .string()
       .trim()
@@ -196,9 +196,9 @@ export const updateMedicineStockSchema = z
 
 // Query Schemas
 export const bloodInventoryQuerySchema = z.object({
-  facilityId: z.string().uuid().optional(),
+  facilityId: z.string().guid().optional(),
   bloodGroup: bloodGroupEnum.optional(),
-  componentId: z.string().uuid().optional(),
+  componentId: z.string().guid().optional(),
   componentCode: z.string().trim().optional(),
   status: inventoryStatusEnum.optional(),
   availableOnly: z
@@ -223,8 +223,8 @@ export const bloodInventoryQuerySchema = z.object({
 });
 
 export const medicineInventoryQuerySchema = z.object({
-  facilityId: z.string().uuid().optional(),
-  medicineId: z.string().uuid().optional(),
+  facilityId: z.string().guid().optional(),
+  medicineId: z.string().guid().optional(),
   dosageForm: dosageFormEnum.optional(),
   status: inventoryStatusEnum.optional(),
   availableOnly: z
@@ -270,7 +270,7 @@ export const reserveStockSchema = z.object({
     .number({ message: 'quantity must be a valid number' })
     .int('Quantity must be an integer')
     .positive('Reservation quantity must be at least 1 unit'),
-  requestItemId: z.string().uuid('requestItemId must be a valid UUID'),
+  requestItemId: z.string().guid('requestItemId must be a valid UUID'),
   holdDurationMinutes: z.number().int().min(5).max(1440).default(120),
 });
 
@@ -279,11 +279,11 @@ export const releaseStockSchema = z.object({
     .number({ message: 'quantity must be a valid number' })
     .int('Quantity must be an integer')
     .positive('Release quantity must be at least 1 unit'),
-  requestItemId: z.string().uuid('requestItemId must be a valid UUID'),
+  requestItemId: z.string().guid('requestItemId must be a valid UUID'),
 });
 
 export const idParamSchema = z.object({
-  id: z.string().uuid('Resource ID must be a valid UUID'),
+  id: z.string().guid('Resource ID must be a valid UUID'),
 });
 
 export type CreateBloodBatchInput = z.infer<typeof createBloodBatchSchema>;

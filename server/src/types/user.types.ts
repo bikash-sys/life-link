@@ -14,6 +14,7 @@ export interface UserRecord {
   contactPerson?: string | null;
   address?: string | null;
   approvalStatus?: HospitalApprovalStatus | null;
+  rejectionReason?: string | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -22,6 +23,14 @@ export interface UserRecord {
  * Public/safe user representation omitting sensitive credentials (e.g. passwordHash).
  */
 export type SafeUser = Omit<UserRecord, 'passwordHash'>;
+
+export interface UserStats {
+  totalUsers: number;
+  totalHospitals: number;
+  pendingHospitals: number;
+  approvedHospitals: number;
+  rejectedHospitals: number;
+}
 
 /**
  * Contract for User Persistence operations.
@@ -33,5 +42,6 @@ export interface IUserRepository {
   create(userData: Omit<UserRecord, 'id' | 'createdAt' | 'updatedAt'>): Promise<UserRecord>;
   update(id: string, updates: Partial<Omit<UserRecord, 'id' | 'createdAt' | 'updatedAt'>>): Promise<UserRecord>;
   findHospitals(status?: HospitalApprovalStatus): Promise<UserRecord[]>;
+  getStats(): Promise<UserStats>;
   clear(): Promise<void>;
 }

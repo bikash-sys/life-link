@@ -1,4 +1,4 @@
-import { IUserRepository, SafeUser, UserRecord, HospitalApprovalStatus } from '../types/user.types.js';
+import { IUserRepository, SafeUser, UserRecord, HospitalApprovalStatus, UserStats } from '../types/user.types.js';
 import { userRepository } from '../repositories/user.repository.js';
 import { RegisterInput, LoginInput, RegisterHospitalInput } from '../validators/auth.validator.js';
 import { hashPassword, verifyPassword } from '../utils/password.util.js';
@@ -22,26 +22,29 @@ export class UserService {
   }
 
   /**
-   * Resolves the configured predefined admin email.
+   * Resolves the configured predefined admin email from environment.
    */
   public getAdminEmail(): string {
-    return (process.env.ADMIN_EMAIL || 'admin@lifelink.org').trim().toLowerCase();
+    return (process.env.ADMIN_EMAIL || 'bikjha2007@gmail.com').trim().toLowerCase();
   }
 
   /**
    * Bootstraps the predefined system admin account.
-   * Ensures idempotency: will not recreate if already exists.
+   * Ensures idempotency: will not duplicate if already exists.
+   * Safely updates credentials and status if already present.
    */
   public async bootstrapAdminAccount(): Promise<SafeUser> {
     const adminEmail = this.getAdminEmail();
-    const adminPassword = process.env.ADMIN_PASSWORD || 'Admin@LifeLink2026!';
+    const adminPassword = process.env.ADMIN_PASSWORD || 'Bikash123';
 
     const existing = await this.userRepo.findByEmail(adminEmail);
     if (existing) {
-      if (existing.role !== 'ADMIN' || existing.approvalStatus !== 'APPROVED') {
+      const isPasswordValid = verifyPassword(adminPassword, existing.passwordHash);
+      if (existing.role !== 'ADMIN' || existing.approvalStatus !== 'APPROVED' || !isPasswordValid) {
         const updated = await this.userRepo.update(existing.id, {
           role: 'ADMIN',
           approvalStatus: 'APPROVED',
+          passwordHash: hashPassword(adminPassword),
         });
         return this.toSafeUser(updated);
       }
@@ -52,14 +55,15 @@ export class UserService {
     const created = await this.userRepo.create({
       email: adminEmail,
       passwordHash,
-      fullName: 'System Administrator',
-      phone: '+1-555-0100',
+      fullName: 'Platform Administrator',
+      phone: '+977-9800000000',
       role: 'ADMIN',
       facilityId: null,
       hospitalName: null,
       contactPerson: null,
       address: null,
       approvalStatus: 'APPROVED',
+      rejectionReason: null,
     });
 
     return this.toSafeUser(created);
@@ -75,7 +79,7 @@ export class UserService {
     // Prevent unauthorized privilege self-assignment
     if (input.role && input.role !== 'USER') {
       throw new ForbiddenError(
-        'Public registration cannot assign administrative or hospital roles.'
+        'Public registration cannot assign administrative, hospital, or staff roles.'
       );
     }
 
@@ -94,14 +98,15 @@ export class UserService {
     const created = await this.userRepo.create({
       email: normalizedEmail,
       passwordHash,
-      fullName: input.fullName,
-      phone: input.phone,
+      fullName: input.fullName.trim(),
+      phone: input.phone.trim(),
       role: 'USER',
       facilityId: null,
       hospitalName: null,
       contactPerson: null,
       address: null,
       approvalStatus: 'APPROVED',
+      rejectionReason: null,
     });
 
     const safeUser = this.toSafeUser(created);
@@ -139,14 +144,15 @@ export class UserService {
     const created = await this.userRepo.create({
       email: normalizedEmail,
       passwordHash,
-      fullName: input.hospitalName,
-      phone: input.phone,
+      fullName: input.hospitalName.trim(),
+      phone: input.phone.trim(),
       role: 'HOSPITAL',
       facilityId: null,
-      hospitalName: input.hospitalName,
-      contactPerson: input.contactPerson,
-      address: input.address,
+      hospitalName: input.hospitalName.trim(),
+      contactPerson: input.contactPerson.trim(),
+      address: input.address.trim(),
       approvalStatus: 'PENDING',
+      rejectionReason: null,
     });
 
     const safeUser = this.toSafeUser(created);
@@ -182,9 +188,10 @@ export class UserService {
         throw new ForbiddenError('Your hospital registration is pending admin approval.');
       }
       if (user.approvalStatus === 'REJECTED') {
-        throw new ForbiddenError(
-          'Your hospital account registration was rejected. Please contact administrator.'
-        );
+        const reasonMsg = user.rejectionReason
+          ? `Your hospital account registration was rejected. Reason: ${user.rejectionReason}`
+          : 'Your hospital account registration was rejected. Please contact administrator.';
+        throw new ForbiddenError(reasonMsg);
       }
     }
 
@@ -210,12 +217,24 @@ export class UserService {
   }
 
   /**
-   * Retrieves hospital applications, optionally filtered by approval status.
+   * Retrieves hospital applications, optionally filtered by approval status and search term.
    */
   public async listHospitalApplications(
-    status?: HospitalApprovalStatus
+    status?: HospitalApprovalStatus,
+    search?: string
   ): Promise<SafeUser[]> {
-    const hospitals = await this.userRepo.findHospitals(status);
+    let hospitals = await this.userRepo.findHospitals(status);
+    if (search && search.trim()) {
+      const term = search.trim().toLowerCase();
+      hospitals = hospitals.filter(
+        (h) =>
+          h.hospitalName?.toLowerCase().includes(term) ||
+          h.email.toLowerCase().includes(term) ||
+          h.contactPerson?.toLowerCase().includes(term) ||
+          h.phone.toLowerCase().includes(term) ||
+          h.address?.toLowerCase().includes(term)
+      );
+    }
     return hospitals.map((h) => this.toSafeUser(h));
   }
 
@@ -233,15 +252,16 @@ export class UserService {
 
     const updated = await this.userRepo.update(id, {
       approvalStatus: 'APPROVED',
+      rejectionReason: null,
     });
 
     return this.toSafeUser(updated);
   }
 
   /**
-   * Rejects a hospital account application.
+   * Rejects a hospital account application with an optional reason.
    */
-  public async rejectHospital(id: string): Promise<SafeUser> {
+  public async rejectHospital(id: string, reason?: string): Promise<SafeUser> {
     const user = await this.userRepo.findById(id);
     if (!user) {
       throw new NotFoundError('Hospital application not found');
@@ -252,9 +272,17 @@ export class UserService {
 
     const updated = await this.userRepo.update(id, {
       approvalStatus: 'REJECTED',
+      rejectionReason: reason ? reason.trim() : null,
     });
 
     return this.toSafeUser(updated);
+  }
+
+  /**
+   * Retrieves statistics for admin dashboard summary cards.
+   */
+  public async getAdminStats(): Promise<UserStats> {
+    return this.userRepo.getStats();
   }
 
   /**

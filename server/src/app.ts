@@ -12,6 +12,7 @@ import requestRoutes from './routes/request.routes.js';
 import matchingRoutes from './routes/matching.routes.js';
 import { errorHandler } from './middleware/errorHandler.middleware.js';
 
+dotenv.config({ path: '../.env' });
 dotenv.config();
 
 const app = express();

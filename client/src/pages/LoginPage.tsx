@@ -53,8 +53,8 @@ export const LoginPage: React.FC = () => {
 
     if (role === 'ADMIN') {
       setAuthMode('LOGIN');
-      setEmail('admin@lifelink.org');
-      setPassword('Admin@LifeLink2026!');
+      setEmail('bikjha2007@gmail.com');
+      setPassword('Bikash123');
     } else if (role === 'HOSPITAL') {
       setEmail('contact@mercygeneral.org');
       setPassword('HospitalSecret2026!');
@@ -67,8 +67,8 @@ export const LoginPage: React.FC = () => {
   const handleDemoFill = () => {
     setErrorMsg(null);
     if (activeRole === 'ADMIN') {
-      setEmail('admin@lifelink.org');
-      setPassword('Admin@LifeLink2026!');
+      setEmail('bikjha2007@gmail.com');
+      setPassword('Bikash123');
     } else if (activeRole === 'HOSPITAL') {
       if (authMode === 'LOGIN') {
         setEmail('contact@mercygeneral.org');

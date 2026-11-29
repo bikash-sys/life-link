@@ -35,6 +35,7 @@ function mapAuthUserToProfile(u: AuthUser): UserProfile {
     contactPerson: u.contactPerson || null,
     address: u.address || null,
     approvalStatus: u.approvalStatus || null,
+    rejectionReason: u.rejectionReason || null,
   };
 }
 

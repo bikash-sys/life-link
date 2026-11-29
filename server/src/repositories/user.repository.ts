@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { IUserRepository, UserRecord, HospitalApprovalStatus } from '../types/user.types.js';
+import { IUserRepository, UserRecord, HospitalApprovalStatus, UserStats } from '../types/user.types.js';
 import { PrismaUserRepository } from './prismaUser.repository.js';
 import { NotFoundError } from '../errors/appError.js';
 
@@ -44,6 +44,7 @@ export class InMemoryUserRepository implements IUserRepository {
       contactPerson: userData.contactPerson || null,
       address: userData.address || null,
       approvalStatus: userData.approvalStatus || (userData.role === 'HOSPITAL' ? 'PENDING' : 'APPROVED'),
+      rejectionReason: userData.rejectionReason || null,
       createdAt: now,
       updatedAt: now,
     };
@@ -81,6 +82,37 @@ export class InMemoryUserRepository implements IUserRepository {
       }
     }
     return results.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+  }
+
+  public async getStats(): Promise<UserStats> {
+    let totalUsers = 0;
+    let totalHospitals = 0;
+    let pendingHospitals = 0;
+    let approvedHospitals = 0;
+    let rejectedHospitals = 0;
+
+    for (const user of this.users.values()) {
+      if (user.role === 'USER') {
+        totalUsers++;
+      } else if (user.role === 'HOSPITAL') {
+        totalHospitals++;
+        if (user.approvalStatus === 'PENDING') {
+          pendingHospitals++;
+        } else if (user.approvalStatus === 'APPROVED') {
+          approvedHospitals++;
+        } else if (user.approvalStatus === 'REJECTED') {
+          rejectedHospitals++;
+        }
+      }
+    }
+
+    return {
+      totalUsers,
+      totalHospitals,
+      pendingHospitals,
+      approvedHospitals,
+      rejectedHospitals,
+    };
   }
 
   public async clear(): Promise<void> {
@@ -127,6 +159,10 @@ export class SwitchableUserRepository implements IUserRepository {
 
   public async findHospitals(status?: HospitalApprovalStatus): Promise<UserRecord[]> {
     return this.active.findHospitals(status);
+  }
+
+  public async getStats(): Promise<UserStats> {
+    return this.active.getStats();
   }
 
   public async clear(): Promise<void> {

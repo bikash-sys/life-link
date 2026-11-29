@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import {
   listHospitalsHandler,
+  getAdminStatsHandler,
   approveHospitalHandler,
   rejectHospitalHandler,
 } from '../controllers/admin.controller.js';
@@ -12,6 +13,7 @@ const router = Router();
 router.use(authenticate, requireAuth, requireRoles('ADMIN'));
 
 // Hospital application management endpoints
+router.get('/stats', getAdminStatsHandler);
 router.get('/hospitals', listHospitalsHandler);
 router.post('/hospitals/:id/approve', approveHospitalHandler);
 router.post('/hospitals/:id/reject', rejectHospitalHandler);

@@ -60,7 +60,13 @@ async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<T> 
     const firstIssue = Array.isArray(body.errors) && body.errors.length > 0
       ? `${body.errors[0].path ? body.errors[0].path + ': ' : ''}${body.errors[0].message}`
       : null;
-    throw new Error(firstIssue || body.message || `Request failed (${res.status})`);
+    const err = new Error(firstIssue || body.message || `Request failed (${res.status})`) as Error & {
+      errors?: Array<{ path?: string; message: string }>;
+    };
+    if (Array.isArray(body.errors)) {
+      err.errors = body.errors;
+    }
+    throw err;
   }
 
   return body as T;
@@ -103,10 +109,41 @@ export const apiClient = {
     return { message: res.message, hospital: res.data };
   },
 
-  async listHospitalApplications(status?: HospitalApprovalStatus): Promise<HospitalApplication[]> {
-    const query = status ? `?status=${status}` : '';
+  async listHospitalApplications(
+    status?: HospitalApprovalStatus | 'ALL',
+    search?: string
+  ): Promise<HospitalApplication[]> {
+    const params = new URLSearchParams();
+    if (status && status !== 'ALL') {
+      params.set('status', status);
+    }
+    if (search && search.trim()) {
+      params.set('search', search.trim());
+    }
+    const query = params.toString() ? `?${params.toString()}` : '';
     const res = await apiFetch<{ data: { hospitals: HospitalApplication[] } }>(`/admin/hospitals${query}`);
     return res.data.hospitals;
+  },
+
+  async getAdminStats(): Promise<{
+    totalUsers: number;
+    totalHospitals: number;
+    pendingHospitals: number;
+    approvedHospitals: number;
+    rejectedHospitals: number;
+  }> {
+    const res = await apiFetch<{
+      data: {
+        stats: {
+          totalUsers: number;
+          totalHospitals: number;
+          pendingHospitals: number;
+          approvedHospitals: number;
+          rejectedHospitals: number;
+        };
+      };
+    }>('/admin/stats');
+    return res.data.stats;
   },
 
   async approveHospital(id: string): Promise<HospitalApplication> {
@@ -116,9 +153,10 @@ export const apiClient = {
     return res.data.hospital;
   },
 
-  async rejectHospital(id: string): Promise<HospitalApplication> {
+  async rejectHospital(id: string, reason?: string): Promise<HospitalApplication> {
     const res = await apiFetch<{ data: { hospital: HospitalApplication } }>(`/admin/hospitals/${id}/reject`, {
       method: 'POST',
+      body: JSON.stringify({ reason }),
     });
     return res.data.hospital;
   },
@@ -199,7 +237,8 @@ export const apiClient = {
           requestType: 'BLOOD';
           facilityId: string;
           bloodGroup: BloodGroup;
-          bloodComponentId: string;
+          bloodComponentId?: string;
+          componentId?: string;
           quantity: number;
           urgency: UrgencyLevel;
           clinicalNotes?: string;
@@ -213,9 +252,18 @@ export const apiClient = {
           clinicalNotes?: string;
         }
   ): Promise<RequestRecord> {
+    const bodyPayload =
+      payload.requestType === 'BLOOD'
+        ? {
+            ...payload,
+            bloodComponentId: payload.bloodComponentId || payload.componentId,
+            componentId: payload.componentId || payload.bloodComponentId,
+          }
+        : payload;
+
     const res = await apiFetch<{ data: RequestRecord }>('/requests', {
       method: 'POST',
-      body: JSON.stringify(payload),
+      body: JSON.stringify(bodyPayload),
     });
     return res.data;
   },

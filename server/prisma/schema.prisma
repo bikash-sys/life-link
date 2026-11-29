@@ -113,6 +113,7 @@ model User {
   contactPerson  String?               @map("contact_person")
   address        String?               @map("address")
   approvalStatus HospitalApprovalStatus? @default(APPROVED) @map("approval_status")
+  rejectionReason String?              @map("rejection_reason")
   createdAt    DateTime                @default(now()) @map("created_at")
   updatedAt    DateTime  @updatedAt @map("updated_at")
 

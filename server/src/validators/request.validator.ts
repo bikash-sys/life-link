@@ -15,7 +15,7 @@ export const requestStatusEnum = z.enum([
 ]);
 
 const baseCreateFields = {
-  facilityId: z.string().uuid('Invalid facility ID format'),
+  facilityId: z.string().guid('Invalid facility ID format'),
   quantity: z.coerce
     .number()
     .int('Quantity must be a whole number')
@@ -33,15 +33,28 @@ export const createBloodRequestSchema = z
   .object({
     requestType: z.literal('BLOOD'),
     bloodGroup: bloodGroupEnum,
-    bloodComponentId: z.string().uuid('Invalid blood component ID format'),
+    bloodComponentId: z.string().guid('Invalid blood component ID format').optional(),
+    componentId: z.string().guid('Invalid blood component ID format').optional(),
     ...baseCreateFields,
   })
-  .strict();
+  .strict()
+  .refine((data) => Boolean(data.bloodComponentId || data.componentId), {
+    message: 'Invalid blood component ID format',
+    path: ['componentId'],
+  })
+  .transform((data) => {
+    const resolvedId = (data.bloodComponentId || data.componentId)!;
+    return {
+      ...data,
+      bloodComponentId: resolvedId,
+      componentId: resolvedId,
+    };
+  });
 
 export const createMedicineRequestSchema = z
   .object({
     requestType: z.literal('MEDICINE'),
-    medicineId: z.string().uuid('Invalid medicine ID format'),
+    medicineId: z.string().guid('Invalid medicine ID format'),
     ...baseCreateFields,
   })
   .strict();
@@ -55,7 +68,7 @@ export const listRequestsQuerySchema = z.object({
   status: requestStatusEnum.optional(),
   requestType: requestTypeEnum.optional(),
   urgency: urgencyEnum.optional(),
-  facilityId: z.string().uuid('Invalid facility ID format').optional(),
+  facilityId: z.string().guid('Invalid facility ID format').optional(),
   scope: z.enum(['mine', 'facility', 'all']).optional(),
   sortBy: z.enum(['createdAt', 'urgency', 'status']).optional().default('createdAt'),
   sortOrder: z.enum(['asc', 'desc']).optional().default('desc'),
@@ -82,7 +95,7 @@ export const rejectRequestSchema = z
 
 export const fulfilRequestSchema = z
   .object({
-    batchId: z.string().uuid('Invalid inventory batch ID format'),
+    batchId: z.string().guid('Invalid inventory batch ID format'),
     quantity: z.coerce
       .number()
       .int('Fulfilment quantity must be a whole number')
@@ -95,7 +108,7 @@ export const fulfilRequestSchema = z
 
 export const bloodMatchQuerySchema = z.object({
   bloodGroup: bloodGroupEnum,
-  componentId: z.string().uuid('Invalid blood component ID format').optional(),
+  componentId: z.string().guid('Invalid blood component ID format').optional(),
   componentCode: z.string().trim().min(1).max(50).optional(),
   quantity: z.coerce.number().int().min(1).max(1000).optional().default(1),
   city: z.string().trim().max(100).optional(),
@@ -109,7 +122,7 @@ export const bloodMatchQuerySchema = z.object({
 });
 
 export const medicineMatchQuerySchema = z.object({
-  medicineId: z.string().uuid('Invalid medicine ID format'),
+  medicineId: z.string().guid('Invalid medicine ID format'),
   quantity: z.coerce.number().int().min(1).max(1000).optional().default(1),
   city: z.string().trim().max(100).optional(),
   state: z.string().trim().max(100).optional(),

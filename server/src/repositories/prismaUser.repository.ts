@@ -1,9 +1,28 @@
-import { IUserRepository, UserRecord, HospitalApprovalStatus } from '../types/user.types.js';
+import { IUserRepository, UserRecord, HospitalApprovalStatus, UserStats } from '../types/user.types.js';
 import { getPrismaClient } from '../db/prisma.js';
 
 export class PrismaUserRepository implements IUserRepository {
   private get prisma() {
     return getPrismaClient();
+  }
+
+  private mapUser(user: any): UserRecord {
+    return {
+      id: user.id,
+      email: user.email,
+      passwordHash: user.passwordHash,
+      fullName: user.fullName,
+      phone: user.phone,
+      role: user.role,
+      facilityId: user.facilityId,
+      hospitalName: user.hospitalName,
+      contactPerson: user.contactPerson,
+      address: user.address,
+      approvalStatus: user.approvalStatus,
+      rejectionReason: user.rejectionReason,
+      createdAt: user.createdAt,
+      updatedAt: user.updatedAt,
+    };
   }
 
   public async findByEmail(email: string): Promise<UserRecord | null> {
@@ -12,21 +31,7 @@ export class PrismaUserRepository implements IUserRepository {
       where: { email: normalized },
     });
     if (!user) return null;
-    return {
-      id: user.id,
-      email: user.email,
-      passwordHash: user.passwordHash,
-      fullName: user.fullName,
-      phone: user.phone,
-      role: user.role,
-      facilityId: user.facilityId,
-      hospitalName: user.hospitalName,
-      contactPerson: user.contactPerson,
-      address: user.address,
-      approvalStatus: user.approvalStatus,
-      createdAt: user.createdAt,
-      updatedAt: user.updatedAt,
-    };
+    return this.mapUser(user);
   }
 
   public async findById(id: string): Promise<UserRecord | null> {
@@ -34,21 +39,7 @@ export class PrismaUserRepository implements IUserRepository {
       where: { id },
     });
     if (!user) return null;
-    return {
-      id: user.id,
-      email: user.email,
-      passwordHash: user.passwordHash,
-      fullName: user.fullName,
-      phone: user.phone,
-      role: user.role,
-      facilityId: user.facilityId,
-      hospitalName: user.hospitalName,
-      contactPerson: user.contactPerson,
-      address: user.address,
-      approvalStatus: user.approvalStatus,
-      createdAt: user.createdAt,
-      updatedAt: user.updatedAt,
-    };
+    return this.mapUser(user);
   }
 
   public async create(
@@ -66,23 +57,10 @@ export class PrismaUserRepository implements IUserRepository {
         contactPerson: userData.contactPerson || null,
         address: userData.address || null,
         approvalStatus: userData.approvalStatus || (userData.role === 'HOSPITAL' ? 'PENDING' : 'APPROVED'),
+        rejectionReason: userData.rejectionReason || null,
       },
     });
-    return {
-      id: user.id,
-      email: user.email,
-      passwordHash: user.passwordHash,
-      fullName: user.fullName,
-      phone: user.phone,
-      role: user.role,
-      facilityId: user.facilityId,
-      hospitalName: user.hospitalName,
-      contactPerson: user.contactPerson,
-      address: user.address,
-      approvalStatus: user.approvalStatus,
-      createdAt: user.createdAt,
-      updatedAt: user.updatedAt,
-    };
+    return this.mapUser(user);
   }
 
   public async update(
@@ -93,21 +71,7 @@ export class PrismaUserRepository implements IUserRepository {
       where: { id },
       data: updates,
     });
-    return {
-      id: user.id,
-      email: user.email,
-      passwordHash: user.passwordHash,
-      fullName: user.fullName,
-      phone: user.phone,
-      role: user.role,
-      facilityId: user.facilityId,
-      hospitalName: user.hospitalName,
-      contactPerson: user.contactPerson,
-      address: user.address,
-      approvalStatus: user.approvalStatus,
-      createdAt: user.createdAt,
-      updatedAt: user.updatedAt,
-    };
+    return this.mapUser(user);
   }
 
   public async findHospitals(status?: HospitalApprovalStatus): Promise<UserRecord[]> {
@@ -119,21 +83,25 @@ export class PrismaUserRepository implements IUserRepository {
       orderBy: { createdAt: 'desc' },
     });
 
-    return users.map((user) => ({
-      id: user.id,
-      email: user.email,
-      passwordHash: user.passwordHash,
-      fullName: user.fullName,
-      phone: user.phone,
-      role: user.role,
-      facilityId: user.facilityId,
-      hospitalName: user.hospitalName,
-      contactPerson: user.contactPerson,
-      address: user.address,
-      approvalStatus: user.approvalStatus,
-      createdAt: user.createdAt,
-      updatedAt: user.updatedAt,
-    }));
+    return users.map((u) => this.mapUser(u));
+  }
+
+  public async getStats(): Promise<UserStats> {
+    const [totalUsers, totalHospitals, pendingHospitals, approvedHospitals, rejectedHospitals] = await Promise.all([
+      this.prisma.user.count({ where: { role: 'USER' } }),
+      this.prisma.user.count({ where: { role: 'HOSPITAL' } }),
+      this.prisma.user.count({ where: { role: 'HOSPITAL', approvalStatus: 'PENDING' } }),
+      this.prisma.user.count({ where: { role: 'HOSPITAL', approvalStatus: 'APPROVED' } }),
+      this.prisma.user.count({ where: { role: 'HOSPITAL', approvalStatus: 'REJECTED' } }),
+    ]);
+
+    return {
+      totalUsers,
+      totalHospitals,
+      pendingHospitals,
+      approvedHospitals,
+      rejectedHospitals,
+    };
   }
 
   public async clear(): Promise<void> {

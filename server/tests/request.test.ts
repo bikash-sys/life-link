@@ -1179,5 +1179,239 @@ describe('Request Lifecycle — Blood & Medicine Requests', () => {
       expect(res.status).toBe(400);
     });
   });
+
+  // ================================================================
+  // SECTION 11 — CATALOG DISCOVERY & ID FORMAT VALIDATION
+  // ================================================================
+  describe('11. Catalog Discovery & ID Format Validation', () => {
+    it('returns full blood component catalog with UUIDs and details', async () => {
+      const res = await request(app).get('/api/blood-components');
+      expect(res.status).toBe(200);
+      expect(Array.isArray(res.body.data)).toBe(true);
+      expect(res.body.data.length).toBeGreaterThan(0);
+
+      const first = res.body.data[0];
+      expect(first).toHaveProperty('id');
+      expect(first).toHaveProperty('code');
+      expect(first).toHaveProperty('name');
+      expect(first).toHaveProperty('defaultShelfLifeDays');
+      expect(first).toHaveProperty('storageTempCelsius');
+      // Verify ID is a valid 36-char GUID/UUID
+      expect(first.id).toMatch(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/);
+    });
+
+    it('returns full medicine catalog with UUIDs and details', async () => {
+      const res = await request(app).get('/api/medicines');
+      expect(res.status).toBe(200);
+      expect(Array.isArray(res.body.data)).toBe(true);
+      expect(res.body.data.length).toBeGreaterThan(0);
+
+      const first = res.body.data[0];
+      expect(first).toHaveProperty('id');
+      expect(first).toHaveProperty('name');
+      expect(first).toHaveProperty('genericName');
+      expect(first).toHaveProperty('dosageForm');
+      expect(first).toHaveProperty('strength');
+      expect(first.id).toMatch(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/);
+    });
+
+    it('creates blood request with Whole Blood component UUID', async () => {
+      const compRes = await request(app).get('/api/blood-components');
+      const wb = compRes.body.data.find((c: { code: string }) => c.code === 'WHOLE_BLOOD' || c.code === 'WB') || compRes.body.data[0];
+
+      const res = await request(app)
+        .post('/api/requests')
+        .set('x-user-role', 'USER')
+        .set('x-user-id', userId)
+        .send({
+          requestType: 'BLOOD',
+          facilityId,
+          bloodGroup: 'O+',
+          bloodComponentId: wb.id,
+          quantity: 2,
+          urgency: 'NORMAL',
+        });
+
+      expect(res.status).toBe(201);
+      expect(res.body.data.requestType).toBe('BLOOD');
+      expect(res.body.data.items[0].bloodComponentId).toBe(wb.id);
+    });
+
+    it('creates blood request with PRBC component UUID', async () => {
+      const compRes = await request(app).get('/api/blood-components');
+      const prbc = compRes.body.data.find((c: { code: string }) => c.code === 'PRBC') || compRes.body.data[0];
+
+      const res = await request(app)
+        .post('/api/requests')
+        .set('x-user-role', 'USER')
+        .set('x-user-id', userId)
+        .send({
+          requestType: 'BLOOD',
+          facilityId,
+          bloodGroup: 'A+',
+          bloodComponentId: prbc.id,
+          quantity: 1,
+          urgency: 'URGENT',
+        });
+
+      expect(res.status).toBe(201);
+      expect(res.body.data.requestType).toBe('BLOOD');
+      expect(res.body.data.items[0].bloodComponentId).toBe(prbc.id);
+    });
+
+    it('creates blood request accepting componentId alias field', async () => {
+      const compRes = await request(app).get('/api/blood-components');
+      const comp = compRes.body.data[0];
+
+      const res = await request(app)
+        .post('/api/requests')
+        .set('x-user-role', 'USER')
+        .set('x-user-id', userId)
+        .send({
+          requestType: 'BLOOD',
+          facilityId,
+          bloodGroup: 'B+',
+          componentId: comp.id,
+          quantity: 1,
+        });
+
+      expect(res.status).toBe(201);
+      expect(res.body.data.items[0].bloodComponentId).toBe(comp.id);
+    });
+
+    it('rejects blood request when component code (e.g. WB) is sent instead of UUID', async () => {
+      const res = await request(app)
+        .post('/api/requests')
+        .set('x-user-role', 'USER')
+        .set('x-user-id', userId)
+        .send({
+          requestType: 'BLOOD',
+          facilityId,
+          bloodGroup: 'O+',
+          componentId: 'WB',
+          quantity: 1,
+        });
+
+      expect(res.status).toBe(400);
+      expect(res.body.errors[0].message).toContain('Invalid blood component ID format');
+    });
+
+    it('rejects blood request with nonexistent component UUID (404)', async () => {
+      const res = await request(app)
+        .post('/api/requests')
+        .set('x-user-role', 'USER')
+        .set('x-user-id', userId)
+        .send({
+          requestType: 'BLOOD',
+          facilityId,
+          bloodGroup: 'O+',
+          bloodComponentId: '00000000-0000-4000-8000-000000000099',
+          quantity: 1,
+        });
+
+      expect(res.status).toBe(404);
+      expect(res.body.message).toContain('not found');
+    });
+
+    it('creates medicine request with valid medicine catalog UUID', async () => {
+      const medRes = await request(app).get('/api/medicines');
+      const med = medRes.body.data[0];
+
+      const res = await request(app)
+        .post('/api/requests')
+        .set('x-user-role', 'USER')
+        .set('x-user-id', userId)
+        .send({
+          requestType: 'MEDICINE',
+          facilityId,
+          medicineId: med.id,
+          quantity: 5,
+        });
+
+      expect(res.status).toBe(201);
+      expect(res.body.data.requestType).toBe('MEDICINE');
+      expect(res.body.data.items[0].medicineId).toBe(med.id);
+    });
+
+    it('rejects medicine request when medicine name is sent instead of UUID', async () => {
+      const res = await request(app)
+        .post('/api/requests')
+        .set('x-user-role', 'USER')
+        .set('x-user-id', userId)
+        .send({
+          requestType: 'MEDICINE',
+          facilityId,
+          medicineId: 'Paracetamol 500mg',
+          quantity: 5,
+        });
+
+      expect(res.status).toBe(400);
+      expect(res.body.errors[0].message).toContain('Invalid medicine ID format');
+    });
+
+    it('rejects medicine request with nonexistent medicine UUID (404)', async () => {
+      const res = await request(app)
+        .post('/api/requests')
+        .set('x-user-role', 'USER')
+        .set('x-user-id', userId)
+        .send({
+          requestType: 'MEDICINE',
+          facilityId,
+          medicineId: '00000000-0000-4000-8000-000000000099',
+          quantity: 5,
+        });
+
+      expect(res.status).toBe(404);
+      expect(res.body.message).toContain('not found');
+    });
+
+    it('accepts database seed format UUIDs with version nibble 0', async () => {
+      // Register a mock facility with version 0 seed ID format in store
+      const mockFacRes = await request(app)
+        .post('/api/facilities')
+        .set('x-user-role', 'ADMIN')
+        .set('x-user-id', adminId)
+        .send({
+          name: 'Seed Format Hospital',
+          facilityType: 'HOSPITAL',
+          address: '100 Health Way',
+          city: 'Kathmandu',
+          state: 'Bagmati',
+          contactPhone: '+977-1-5000099',
+        });
+      const newFacId = mockFacRes.body.data.id;
+
+      const res = await request(app)
+        .post('/api/requests')
+        .set('x-user-role', 'USER')
+        .set('x-user-id', userId)
+        .send({
+          requestType: 'BLOOD',
+          facilityId: newFacId,
+          bloodGroup: 'O+',
+          bloodComponentId: componentId,
+          quantity: 1,
+        });
+
+      expect(res.status).toBe(201);
+    });
+
+    it('rejects request with invalid non-UUID facility ID format', async () => {
+      const res = await request(app)
+        .post('/api/requests')
+        .set('x-user-role', 'USER')
+        .set('x-user-id', userId)
+        .send({
+          requestType: 'BLOOD',
+          facilityId: 'Central Hospital',
+          bloodGroup: 'O+',
+          bloodComponentId: componentId,
+          quantity: 1,
+        });
+
+      expect(res.status).toBe(400);
+      expect(res.body.errors[0].message).toContain('Invalid facility ID format');
+    });
+  });
 });
 

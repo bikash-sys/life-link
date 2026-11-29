@@ -2676,6 +2676,13 @@ a {
   color: #fda4af;
 }
 
+.field-error-msg {
+  color: #fda4af;
+  font-size: 0.78rem;
+  margin-top: 0.25rem;
+  display: block;
+}
+
 .alert-success {
   background: rgba(16, 185, 129, 0.14);
   border: 1px solid rgba(16, 185, 129, 0.35);

@@ -9,6 +9,6 @@ export default defineConfig({
   datasource: {
     url:
       process.env["DATABASE_URL"] ||
-      "postgresql://localhost:5432/lifelink_db?schema=public",
+      "postgresql://postgres:NewPassword123@localhost:5432/lifelink_db?schema=public",
   },
 });

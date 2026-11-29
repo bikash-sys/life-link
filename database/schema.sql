@@ -7,7 +7,11 @@ CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 
 -- 2. ENUMS
 DO $$ BEGIN
-    CREATE TYPE user_role AS ENUM ('USER', 'FACILITY_STAFF', 'ADMIN');
+    CREATE TYPE user_role AS ENUM ('USER', 'FACILITY_STAFF', 'ADMIN', 'HOSPITAL');
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
+DO $$ BEGIN
+    CREATE TYPE hospital_approval_status AS ENUM ('PENDING', 'APPROVED', 'REJECTED');
 EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 
 DO $$ BEGIN
@@ -53,6 +57,11 @@ CREATE TABLE IF NOT EXISTS users (
     phone VARCHAR(30) NOT NULL,
     role user_role NOT NULL DEFAULT 'USER',
     facility_id UUID,
+    hospital_name VARCHAR(200),
+    contact_person VARCHAR(100),
+    address TEXT,
+    approval_status hospital_approval_status DEFAULT 'APPROVED',
+    rejection_reason TEXT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );

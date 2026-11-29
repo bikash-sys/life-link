@@ -13,17 +13,21 @@ import {
   Phone,
   MapPin,
   UserCheck,
+  Search,
+  Users,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { apiClient } from '../api/client';
-import { HospitalApplication, HospitalApprovalStatus } from '../types/api';
+import { HospitalApplication, HospitalApprovalStatus, AdminStats } from '../types/api';
 
 export const AdminDashboardPage: React.FC = () => {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
 
   const [hospitals, setHospitals] = useState<HospitalApplication[]>([]);
+  const [stats, setStats] = useState<AdminStats | null>(null);
   const [filterStatus, setFilterStatus] = useState<HospitalApprovalStatus | 'ALL'>('ALL');
+  const [searchQuery, setSearchQuery] = useState<string>('');
   const [loading, setLoading] = useState<boolean>(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
@@ -33,6 +37,7 @@ export const AdminDashboardPage: React.FC = () => {
     type: 'APPROVE' | 'REJECT';
     hospital: HospitalApplication;
   } | null>(null);
+  const [rejectionReasonInput, setRejectionReasonInput] = useState<string>('');
   const [actionLoading, setActionLoading] = useState<boolean>(false);
 
   const fetchHospitals = async () => {
@@ -40,8 +45,16 @@ export const AdminDashboardPage: React.FC = () => {
     setErrorMsg(null);
     try {
       const statusParam = filterStatus === 'ALL' ? undefined : filterStatus;
-      const data = await apiClient.listHospitalApplications(statusParam);
-      setHospitals(data);
+      const hospitalList = await apiClient.listHospitalApplications(statusParam, searchQuery);
+      setHospitals(hospitalList);
+      try {
+        const statsData = await apiClient.getAdminStats();
+        if (statsData) {
+          setStats(statsData);
+        }
+      } catch {
+        // Stats are non-critical if endpoint not mocked
+      }
     } catch (err: any) {
       setErrorMsg(err.message || 'Failed to load hospital applications');
     } finally {
@@ -85,12 +98,13 @@ export const AdminDashboardPage: React.FC = () => {
     try {
       if (pendingAction.type === 'APPROVE') {
         await apiClient.approveHospital(pendingAction.hospital.id);
-        setSuccessMsg(`Successfully approved "${pendingAction.hospital.hospitalName}". The hospital account can now access the network.`);
+        setSuccessMsg(`Successfully approved "${pendingAction.hospital.hospitalName || pendingAction.hospital.fullName}". The hospital account can now access the network.`);
       } else {
-        await apiClient.rejectHospital(pendingAction.hospital.id);
-        setSuccessMsg(`Application for "${pendingAction.hospital.hospitalName}" has been rejected.`);
+        await apiClient.rejectHospital(pendingAction.hospital.id, rejectionReasonInput.trim() || undefined);
+        setSuccessMsg(`Application for "${pendingAction.hospital.hospitalName || pendingAction.hospital.fullName}" has been rejected.`);
       }
       setPendingAction(null);
+      setRejectionReasonInput('');
       await fetchHospitals();
     } catch (err: any) {
       setErrorMsg(err.message || 'Action failed to process');
@@ -99,9 +113,11 @@ export const AdminDashboardPage: React.FC = () => {
     }
   };
 
-  const pendingCount = hospitals.filter((h) => h.approvalStatus === 'PENDING').length;
-  const approvedCount = hospitals.filter((h) => h.approvalStatus === 'APPROVED').length;
-  const rejectedCount = hospitals.filter((h) => h.approvalStatus === 'REJECTED').length;
+  const pendingCount = stats ? stats.pendingHospitals : hospitals.filter((h) => h.approvalStatus === 'PENDING').length;
+  const approvedCount = stats ? stats.approvedHospitals : hospitals.filter((h) => h.approvalStatus === 'APPROVED').length;
+  const rejectedCount = stats ? stats.rejectedHospitals : hospitals.filter((h) => h.approvalStatus === 'REJECTED').length;
+  const totalCount = stats ? stats.totalHospitals : hospitals.length;
+  const totalUsers = stats ? stats.totalUsers : 0;
 
   return (
     <div style={{ minHeight: '100vh', background: '#f8fafc', color: '#0f172a' }}>
@@ -143,7 +159,16 @@ export const AdminDashboardPage: React.FC = () => {
       {/* Main Content Area */}
       <main style={{ maxWidth: '1200px', margin: '2rem auto', padding: '0 1.5rem' }}>
         {/* Metric Cards Row */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '1rem', marginBottom: '1.75rem' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1rem', marginBottom: '1.75rem' }}>
+          <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '8px', padding: '1.25rem', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', color: '#64748b', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.5rem' }}>
+              <span>Registered Users</span>
+              <Users size={18} color="#0284c7" />
+            </div>
+            <div style={{ fontSize: '1.85rem', fontWeight: 800, color: '#0284c7' }}>{totalUsers}</div>
+            <p style={{ fontSize: '0.76rem', color: '#94a3b8', marginTop: '0.25rem' }}>Citizens, donors, & patients</p>
+          </div>
+
           <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '8px', padding: '1.25rem', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', color: '#64748b', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.5rem' }}>
               <span>Pending Reviews</span>
@@ -173,10 +198,10 @@ export const AdminDashboardPage: React.FC = () => {
 
           <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '8px', padding: '1.25rem', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', color: '#64748b', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.5rem' }}>
-              <span>Total Applications</span>
+              <span>Total Hospitals</span>
               <Building2 size={18} color="#2563eb" />
             </div>
-            <div style={{ fontSize: '1.85rem', fontWeight: 800, color: '#0f172a' }}>{hospitals.length}</div>
+            <div style={{ fontSize: '1.85rem', fontWeight: 800, color: '#0f172a' }}>{totalCount}</div>
             <p style={{ fontSize: '0.76rem', color: '#94a3b8', marginTop: '0.25rem' }}>Lifetime registered institutions</p>
           </div>
         </div>
@@ -198,7 +223,7 @@ export const AdminDashboardPage: React.FC = () => {
 
         {/* Action Bar and Filters */}
         <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '8px', padding: '1rem 1.25rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', marginBottom: '1rem' }}>
-          <div style={{ display: 'flex', gap: '0.5rem' }}>
+          <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
             <button
               onClick={() => setFilterStatus('ALL')}
               style={{
@@ -261,14 +286,32 @@ export const AdminDashboardPage: React.FC = () => {
             </button>
           </div>
 
-          <button
-            onClick={fetchHospitals}
-            disabled={loading}
-            style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', background: '#f1f5f9', border: '1px solid #cbd5e1', color: '#475569', padding: '0.45rem 0.85rem', borderRadius: '6px', fontSize: '0.82rem', fontWeight: 600, cursor: 'pointer' }}
-          >
-            <RefreshCw size={14} className={loading ? 'spin' : ''} />
-            Refresh Queue
-          </button>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flex: '1 1 300px', justifyContent: 'flex-end' }}>
+            <div style={{ display: 'flex', alignItems: 'center', background: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: '6px', padding: '0.35rem 0.75rem', width: '100%', maxWidth: '320px' }}>
+              <Search size={15} color="#94a3b8" style={{ marginRight: '0.5rem', flexShrink: 0 }} />
+              <input
+                type="text"
+                placeholder="Search hospital, contact, or email..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    void fetchHospitals();
+                  }
+                }}
+                style={{ border: 'none', background: 'transparent', outline: 'none', width: '100%', fontSize: '0.82rem', color: '#0f172a' }}
+              />
+            </div>
+
+            <button
+              onClick={fetchHospitals}
+              disabled={loading}
+              style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', background: '#f1f5f9', border: '1px solid #cbd5e1', color: '#475569', padding: '0.45rem 0.85rem', borderRadius: '6px', fontSize: '0.82rem', fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' }}
+            >
+              <RefreshCw size={14} className={loading ? 'spin' : ''} />
+              Refresh Queue
+            </button>
+          </div>
         </div>
 
         {/* Hospital Applications Table */}
@@ -414,7 +457,7 @@ export const AdminDashboardPage: React.FC = () => {
               </div>
             </div>
 
-            <p style={{ fontSize: '0.9rem', color: '#334155', lineHeight: 1.5, marginBottom: '1.5rem' }}>
+            <p style={{ fontSize: '0.9rem', color: '#334155', lineHeight: 1.5, marginBottom: '1rem' }}>
               {pendingAction.type === 'APPROVE' ? (
                 <>
                   Are you sure you want to approve <strong>{pendingAction.hospital.hospitalName || pendingAction.hospital.fullName}</strong>?
@@ -427,6 +470,21 @@ export const AdminDashboardPage: React.FC = () => {
                 </>
               )}
             </p>
+
+            {pendingAction.type === 'REJECT' && (
+              <div style={{ marginBottom: '1.25rem' }}>
+                <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '0.4rem' }}>
+                  Rejection Reason (Optional, visible to the institution)
+                </label>
+                <textarea
+                  value={rejectionReasonInput}
+                  onChange={(e) => setRejectionReasonInput(e.target.value)}
+                  placeholder="e.g. Physical license could not be verified, or invalid regulatory documentation."
+                  rows={3}
+                  style={{ width: '100%', boxSizing: 'border-box', border: '1px solid #cbd5e1', borderRadius: '6px', padding: '0.5rem', fontSize: '0.82rem', color: '#0f172a', resize: 'vertical' }}
+                />
+              </div>
+            )}
 
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem' }}>
               <button

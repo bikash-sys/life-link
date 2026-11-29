@@ -64,7 +64,7 @@ export const createFacilitySchema = z.object({
   isVerified: z.boolean().optional(),
   managerUserId: z
     .string()
-    .uuid('Manager user ID must be a valid UUID')
+    .guid('Manager user ID must be a valid UUID')
     .or(z.literal(''))
     .optional()
     .nullable()
@@ -103,7 +103,7 @@ export const facilityQuerySchema = z.object({
 });
 
 export const facilityIdParamSchema = z.object({
-  id: z.string().uuid('Facility ID must be a valid UUID'),
+  id: z.string().guid('Facility ID must be a valid UUID'),
 });
 
 export type CreateFacilityInput = z.infer<typeof createFacilitySchema>;

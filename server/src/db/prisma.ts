@@ -9,7 +9,7 @@ export function getPrismaClient(): PrismaClient {
   if (!prismaInstance) {
     const connectionString =
       process.env.DATABASE_URL ||
-      'postgresql://localhost:5432/lifelink_test_integration';
+      'postgresql://postgres:NewPassword123@localhost:5432/lifelink_db?schema=public';
     poolInstance = new pg.Pool({ connectionString });
     const adapter = new PrismaPg(poolInstance);
     prismaInstance = new PrismaClient({ adapter });

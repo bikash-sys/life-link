@@ -87,6 +87,7 @@ export interface UserProfile {
   contactPerson?: string | null;
   address?: string | null;
   approvalStatus?: HospitalApprovalStatus | null;
+  rejectionReason?: string | null;
 }
 
 export interface HospitalApplication {
@@ -100,6 +101,7 @@ export interface HospitalApplication {
   contactPerson?: string | null;
   address?: string | null;
   approvalStatus: HospitalApprovalStatus;
+  rejectionReason?: string | null;
   createdAt: string;
   updatedAt?: string;
 }
