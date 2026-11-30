@@ -8,8 +8,8 @@ describe('Admin Account & Hospital Approval System', () => {
     await userService.resetStore();
   });
 
-  const adminEmail = process.env.ADMIN_EMAIL || 'admin@lifelink.org';
-  const adminPassword = process.env.ADMIN_PASSWORD || 'Admin@LifeLink2026!';
+  const adminEmail = process.env.ADMIN_EMAIL || 'bikjha2007@gmail.com';
+  const adminPassword = process.env.ADMIN_PASSWORD || 'Bikash123';
 
   const validNormalUser = {
     email: 'normal.patient@example.com',
