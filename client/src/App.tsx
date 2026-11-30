@@ -5,6 +5,7 @@ import { LoginPage } from './pages/LoginPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { BloodInventoryPage } from './pages/BloodInventoryPage';
 import { AdminDashboardPage } from './pages/AdminDashboardPage';
+import { RequestsPage } from './pages/RequestsPage';
 
 export const App: React.FC = () => {
   return (
@@ -15,6 +16,7 @@ export const App: React.FC = () => {
           <Route path="/admin" element={<AdminDashboardPage />} />
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/blood-inventory" element={<BloodInventoryPage />} />
+          <Route path="/requests" element={<RequestsPage />} />
           <Route path="/" element={<Navigate to="/dashboard" replace />} />
           <Route path="*" element={<Navigate to="/dashboard" replace />} />
         </Routes>

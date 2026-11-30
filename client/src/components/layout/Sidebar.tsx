@@ -46,6 +46,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
       navigate('/dashboard');
     } else if (id === 'blood-inventory') {
       navigate('/blood-inventory');
+    } else if (id === 'requests') {
+      navigate('/requests');
     }
 
     if (onSelectNav) {
