@@ -7,20 +7,20 @@ import {
   reserveMedicineStockHandler,
   releaseMedicineStockHandler,
 } from '../controllers/inventory.controller.js';
-import { authenticate, requireAuth } from '../middleware/auth.middleware.js';
+import { authenticate, requireAuth, blockUserFromInventory } from '../middleware/auth.middleware.js';
 
 const router = Router();
 
-// Public medicine availability discovery
-router.get('/', listMedicineInventoryHandler);
-router.get('/:id', getMedicineBatchByIdHandler);
+// Medicine inventory discovery (blocks authenticated normal USER & unapproved HOSPITAL)
+router.get('/', authenticate, blockUserFromInventory, listMedicineInventoryHandler);
+router.get('/:id', authenticate, blockUserFromInventory, getMedicineBatchByIdHandler);
 
 // Authorized medicine inventory management
-router.post('/', authenticate, requireAuth, createMedicineBatchHandler);
-router.patch('/:id/stock', authenticate, requireAuth, updateMedicineStockHandler);
+router.post('/', authenticate, requireAuth, blockUserFromInventory, createMedicineBatchHandler);
+router.patch('/:id/stock', authenticate, requireAuth, blockUserFromInventory, updateMedicineStockHandler);
 
 // Atomic reservation lifecycle endpoints
-router.post('/:id/reserve', authenticate, requireAuth, reserveMedicineStockHandler);
-router.post('/:id/release', authenticate, requireAuth, releaseMedicineStockHandler);
+router.post('/:id/reserve', authenticate, requireAuth, blockUserFromInventory, reserveMedicineStockHandler);
+router.post('/:id/release', authenticate, requireAuth, blockUserFromInventory, releaseMedicineStockHandler);
 
 export default router;

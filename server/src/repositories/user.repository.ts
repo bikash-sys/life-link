@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
-import { IUserRepository, UserRecord, HospitalApprovalStatus, UserStats } from '../types/user.types.js';
+import { IUserRepository, UserRecord, HospitalApprovalStatus, UserStats, UserFilterOptions } from '../types/user.types.js';
 import { PrismaUserRepository } from './prismaUser.repository.js';
 import { NotFoundError } from '../errors/appError.js';
+import { RequestService } from '../services/request.service.js';
 
 /**
  * In-Memory User Repository.
@@ -45,6 +46,7 @@ export class InMemoryUserRepository implements IUserRepository {
       address: userData.address || null,
       approvalStatus: userData.approvalStatus || (userData.role === 'HOSPITAL' ? 'PENDING' : 'APPROVED'),
       rejectionReason: userData.rejectionReason || null,
+      status: userData.status || 'ACTIVE',
       createdAt: now,
       updatedAt: now,
     };
@@ -70,6 +72,51 @@ export class InMemoryUserRepository implements IUserRepository {
 
     this.users.set(id, updated);
     return { ...updated };
+  }
+
+  public async delete(id: string): Promise<boolean> {
+    return this.users.delete(id);
+  }
+
+  public async findUsers(filter?: UserFilterOptions): Promise<{ data: UserRecord[]; total: number }> {
+    let list = Array.from(this.users.values());
+    if (filter?.role) {
+      list = list.filter((u) => u.role === filter.role);
+    }
+    if (filter?.status) {
+      list = list.filter((u) => (u.status || 'ACTIVE') === filter.status);
+    }
+    if (filter?.approvalStatus) {
+      list = list.filter((u) => u.approvalStatus === filter.approvalStatus);
+    }
+    if (filter?.createdFrom) {
+      const from = new Date(filter.createdFrom);
+      list = list.filter((u) => u.createdAt >= from);
+    }
+    if (filter?.createdTo) {
+      const to = new Date(filter.createdTo);
+      to.setHours(23, 59, 59, 999);
+      list = list.filter((u) => u.createdAt <= to);
+    }
+    if (filter?.search && filter.search.trim()) {
+      const term = filter.search.trim().toLowerCase();
+      list = list.filter(
+        (u) =>
+          u.fullName.toLowerCase().includes(term) ||
+          u.email.toLowerCase().includes(term) ||
+          u.phone.toLowerCase().includes(term) ||
+          u.id.toLowerCase().includes(term) ||
+          (u.hospitalName && u.hospitalName.toLowerCase().includes(term))
+      );
+    }
+
+    list.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+    const total = list.length;
+    const offset = filter?.offset ?? 0;
+    const limit = filter?.limit ?? 50;
+    const data = list.slice(offset, offset + limit).map((u) => ({ ...u }));
+
+    return { data, total };
   }
 
   public async findHospitals(status?: HospitalApprovalStatus): Promise<UserRecord[]> {
@@ -106,12 +153,26 @@ export class InMemoryUserRepository implements IUserRepository {
       }
     }
 
+    const reqs = Array.from(RequestService.requestsStore.values());
+    const totalRequests = reqs.length;
+    const pendingRequests = reqs.filter((r) => r.status === 'PENDING').length;
+    const urgentRequests = reqs.filter((r) => r.urgency === 'URGENT' || r.urgency === 'CRITICAL').length;
+    const completedRequests = reqs.filter((r) => r.status === 'FULFILLED').length;
+    const bloodRequests = reqs.filter((r) => r.requestType === 'BLOOD').length;
+    const medicineRequests = reqs.filter((r) => r.requestType === 'MEDICINE').length;
+
     return {
       totalUsers,
       totalHospitals,
       pendingHospitals,
       approvedHospitals,
       rejectedHospitals,
+      totalRequests,
+      pendingRequests,
+      urgentRequests,
+      completedRequests,
+      bloodRequests,
+      medicineRequests,
     };
   }
 
@@ -155,6 +216,14 @@ export class SwitchableUserRepository implements IUserRepository {
     updates: Partial<Omit<UserRecord, 'id' | 'createdAt' | 'updatedAt'>>
   ): Promise<UserRecord> {
     return this.active.update(id, updates);
+  }
+
+  public async delete(id: string): Promise<boolean> {
+    return this.active.delete(id);
+  }
+
+  public async findUsers(filter?: UserFilterOptions): Promise<{ data: UserRecord[]; total: number }> {
+    return this.active.findUsers(filter);
   }
 
   public async findHospitals(status?: HospitalApprovalStatus): Promise<UserRecord[]> {

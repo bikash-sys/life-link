@@ -141,6 +141,15 @@ export class UserService {
 
     const passwordHash = hashPassword(input.password);
 
+    const fullAddress = [
+      input.address.trim(),
+      input.city?.trim(),
+      input.state?.trim(),
+      input.postalCode?.trim(),
+    ]
+      .filter(Boolean)
+      .join(', ');
+
     const created = await this.userRepo.create({
       email: normalizedEmail,
       passwordHash,
@@ -150,7 +159,7 @@ export class UserService {
       facilityId: null,
       hospitalName: input.hospitalName.trim(),
       contactPerson: input.contactPerson.trim(),
-      address: input.address.trim(),
+      address: fullAddress,
       approvalStatus: 'PENDING',
       rejectionReason: null,
     });
@@ -180,6 +189,10 @@ export class UserService {
     const isValidPassword = verifyPassword(input.password, user.passwordHash);
     if (!isValidPassword) {
       throw new UnauthorizedError('Invalid email or password');
+    }
+
+    if ((user.status || 'ACTIVE') === 'SUSPENDED') {
+      throw new ForbiddenError('Your account has been suspended. Please contact an administrator.');
     }
 
     // Role-based status enforcement
@@ -286,6 +299,51 @@ export class UserService {
   }
 
   /**
+   * Retrieves full admin overview including recent requests and recent registrations.
+   */
+  public async getAdminOverview(): Promise<{
+    stats: UserStats;
+    recentRegistrations: SafeUser[];
+    recentRequests: any[];
+  }> {
+    const [stats, usersRes] = await Promise.all([
+      this.userRepo.getStats(),
+      this.userRepo.findUsers({ limit: 8, offset: 0 }),
+    ]);
+
+    let recentRequests: any[] = [];
+    if (process.env.STORAGE_DRIVER === 'postgres') {
+      const { getPrismaClient } = await import('../db/prisma.js');
+      const prisma = getPrismaClient();
+      recentRequests = await prisma.request.findMany({
+        orderBy: { createdAt: 'desc' },
+        take: 8,
+        include: {
+          requester: { select: { id: true, fullName: true, email: true } },
+          facility: { select: { id: true, name: true, city: true } },
+          items: {
+            include: {
+              bloodComponent: { select: { code: true, name: true } },
+              medicine: { select: { name: true, strength: true } },
+            },
+          },
+        },
+      });
+    } else {
+      const { RequestService } = await import('./request.service.js');
+      recentRequests = Array.from(RequestService.requestsStore.values())
+        .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+        .slice(0, 8);
+    }
+
+    return {
+      stats,
+      recentRegistrations: usersRes.data.map((u) => this.toSafeUser(u)),
+      recentRequests,
+    };
+  }
+
+  /**
    * Retrieves user profile details by ID.
    */
   public async getUserProfile(userId: string): Promise<SafeUser> {
@@ -294,6 +352,307 @@ export class UserService {
       throw new NotFoundError('User profile not found');
     }
     return this.toSafeUser(user);
+  }
+
+  /**
+   * Admin: List users with search, filtering by role, status, and registration date, plus pagination.
+   */
+  public async listUsers(
+    options?: import('../types/user.types.js').UserFilterOptions
+  ): Promise<{ data: SafeUser[]; total: number }> {
+    const res = await this.userRepo.findUsers(options);
+    return {
+      data: res.data.map((u) => this.toSafeUser(u)),
+      total: res.total,
+    };
+  }
+
+  /**
+   * Admin: Get user details by ID including request history summary and recent requests.
+   */
+  public async getUserDetailsWithHistory(userId: string): Promise<{
+    user: SafeUser;
+    requestSummary: {
+      total: number;
+      pending: number;
+      approved: number;
+      rejected: number;
+      completed: number;
+      cancelled: number;
+    };
+    recentRequests: any[];
+  }> {
+    const user = await this.userRepo.findById(userId);
+    if (!user) {
+      throw new NotFoundError('User not found');
+    }
+
+    let total = 0;
+    let pending = 0;
+    let approved = 0;
+    let rejected = 0;
+    let completed = 0;
+    let cancelled = 0;
+    let recentRequests: any[] = [];
+
+    if (process.env.STORAGE_DRIVER === 'postgres') {
+      const { getPrismaClient } = await import('../db/prisma.js');
+      const prisma = getPrismaClient();
+      const requests = await prisma.request.findMany({
+        where: { requesterId: userId },
+        orderBy: { createdAt: 'desc' },
+        take: 25,
+        include: {
+          items: {
+            include: {
+              bloodComponent: { select: { code: true, name: true } },
+              medicine: { select: { name: true, strength: true } },
+            },
+          },
+          facility: { select: { id: true, name: true, city: true } },
+        },
+      });
+
+      recentRequests = requests;
+      const counts = await prisma.request.groupBy({
+        by: ['status'],
+        where: { requesterId: userId },
+        _count: { _all: true },
+      });
+
+      for (const c of counts) {
+        const count = c._count._all;
+        total += count;
+        if (c.status === 'PENDING') pending += count;
+        else if (c.status === 'APPROVED' || c.status === 'RESERVED') approved += count;
+        else if (c.status === 'REJECTED') rejected += count;
+        else if (c.status === 'FULFILLED') completed += count;
+        else if (c.status === 'CANCELLED') cancelled += count;
+      }
+    } else {
+      const { RequestService } = await import('./request.service.js');
+      const userRequests = Array.from(RequestService.requestsStore.values())
+        .filter((r) => r.requesterId === userId)
+        .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+      total = userRequests.length;
+      recentRequests = userRequests.slice(0, 25);
+      for (const r of userRequests) {
+        if (r.status === 'PENDING') pending++;
+        else if (r.status === 'APPROVED' || r.status === 'RESERVED') approved++;
+        else if (r.status === 'REJECTED') rejected++;
+        else if (r.status === 'FULFILLED') completed++;
+        else if (r.status === 'CANCELLED') cancelled++;
+      }
+    }
+
+    return {
+      user: this.toSafeUser(user),
+      requestSummary: { total, pending, approved, rejected, completed, cancelled },
+      recentRequests,
+    };
+  }
+
+  /**
+   * Admin: Get hospital details, facility linkage, requests, and inventory summary.
+   */
+  public async getHospitalDetailsWithActivity(hospitalUserId: string): Promise<{
+    hospital: SafeUser;
+    facility: any | null;
+    recentRequests: any[];
+    bloodInventoryCount: number;
+    medicineInventoryCount: number;
+  }> {
+    const user = await this.userRepo.findById(hospitalUserId);
+    if (!user || user.role !== 'HOSPITAL') {
+      throw new NotFoundError('Hospital account not found');
+    }
+
+    let facility: any | null = null;
+    let recentRequests: any[] = [];
+    let bloodInventoryCount = 0;
+    let medicineInventoryCount = 0;
+
+    if (process.env.STORAGE_DRIVER === 'postgres') {
+      const { getPrismaClient } = await import('../db/prisma.js');
+      const prisma = getPrismaClient();
+      const targetFacId = user.facilityId;
+      if (targetFacId) {
+        facility = await prisma.facility.findUnique({ where: { id: targetFacId } });
+        [recentRequests, bloodInventoryCount, medicineInventoryCount] = await Promise.all([
+          prisma.request.findMany({
+            where: { facilityId: targetFacId },
+            orderBy: { createdAt: 'desc' },
+            take: 15,
+            include: {
+              requester: { select: { id: true, fullName: true, email: true } },
+              items: true,
+            },
+          }),
+          prisma.bloodInventory.count({ where: { facilityId: targetFacId } }),
+          prisma.medicineInventory.count({ where: { facilityId: targetFacId } }),
+        ]);
+      }
+    }
+
+    return {
+      hospital: this.toSafeUser(user),
+      facility,
+      recentRequests,
+      bloodInventoryCount,
+      medicineInventoryCount,
+    };
+  }
+
+  /**
+   * Admin or Self: Update user profile info.
+   * Prevents non-admins from changing roles, statuses, or hospital fields.
+   * Prevents admin from demoting themselves or changing own status to SUSPENDED.
+   */
+  public async updateUser(
+    targetUserId: string,
+    updates: {
+      fullName?: string;
+      phone?: string;
+      status?: 'ACTIVE' | 'SUSPENDED';
+      role?: import('../types/auth.types.js').UserRole;
+      hospitalName?: string;
+      contactPerson?: string;
+      address?: string;
+    },
+    actor: { id: string; role: import('../types/auth.types.js').UserRole }
+  ): Promise<SafeUser> {
+    const existing = await this.userRepo.findById(targetUserId);
+    if (!existing) {
+      throw new NotFoundError('User not found');
+    }
+
+    if (actor.role !== 'ADMIN' && actor.id !== targetUserId) {
+      throw new ForbiddenError('You can only update your own profile');
+    }
+
+    const payload: Partial<Omit<UserRecord, 'id' | 'createdAt' | 'updatedAt'>> = {};
+
+    if (updates.fullName !== undefined && updates.fullName.trim().length >= 2) {
+      payload.fullName = updates.fullName.trim();
+    }
+    if (updates.phone !== undefined && updates.phone.trim().length >= 7) {
+      payload.phone = updates.phone.trim();
+    }
+
+    if (
+      updates.status !== undefined ||
+      updates.role !== undefined ||
+      updates.hospitalName !== undefined ||
+      updates.contactPerson !== undefined ||
+      updates.address !== undefined
+    ) {
+      if (actor.role !== 'ADMIN') {
+        throw new ForbiddenError('Only administrators can modify account status, role, or hospital metadata');
+      }
+
+      if (actor.id === targetUserId) {
+        if (updates.role && updates.role !== 'ADMIN') {
+          throw new ForbiddenError('Administrators cannot remove their own admin role');
+        }
+        if (updates.status && updates.status !== 'ACTIVE') {
+          throw new ForbiddenError('Administrators cannot suspend their own account');
+        }
+      }
+
+      if (updates.status) payload.status = updates.status;
+      if (updates.role) payload.role = updates.role;
+      if (updates.hospitalName !== undefined) payload.hospitalName = updates.hospitalName.trim();
+      if (updates.contactPerson !== undefined) payload.contactPerson = updates.contactPerson.trim();
+      if (updates.address !== undefined) payload.address = updates.address.trim();
+    }
+
+    const updated = await this.userRepo.update(targetUserId, payload);
+    return this.toSafeUser(updated);
+  }
+
+  /**
+   * Admin: Securely reset a user's password without exposing password hashes.
+   */
+  public async resetUserPassword(
+    targetUserId: string,
+    newPassword: string,
+    actor: { id: string; role: import('../types/auth.types.js').UserRole }
+  ): Promise<void> {
+    if (actor.role !== 'ADMIN') {
+      throw new ForbiddenError('Only administrators can reset user passwords');
+    }
+    if (!newPassword || newPassword.length < 8) {
+      throw new ForbiddenError('New password must be at least 8 characters long');
+    }
+    const existing = await this.userRepo.findById(targetUserId);
+    if (!existing) {
+      throw new NotFoundError('User not found');
+    }
+    const passwordHash = hashPassword(newPassword);
+    await this.userRepo.update(targetUserId, { passwordHash });
+  }
+
+  /**
+   * Admin: Safe deletion of a user.
+   * Blocks deleting self, other admin accounts, or users with active/non-terminal requests.
+   */
+  public async deleteUser(
+    targetUserId: string,
+    actor: { id: string; role: import('../types/auth.types.js').UserRole }
+  ): Promise<void> {
+    if (actor.role !== 'ADMIN') {
+      throw new ForbiddenError('Only administrators can delete user accounts');
+    }
+    if (actor.id === targetUserId) {
+      throw new ForbiddenError('Administrators cannot delete their own account');
+    }
+    const existing = await this.userRepo.findById(targetUserId);
+    if (!existing) {
+      throw new NotFoundError('User not found');
+    }
+    if (existing.role === 'ADMIN') {
+      throw new ForbiddenError('Administrative accounts cannot be deleted');
+    }
+
+    if (process.env.STORAGE_DRIVER === 'postgres') {
+      const { getPrismaClient } = await import('../db/prisma.js');
+      const prisma = getPrismaClient();
+      const activeRequests = await prisma.request.count({
+        where: {
+          requesterId: targetUserId,
+          status: { in: ['PENDING', 'APPROVED', 'RESERVED', 'PARTIALLY_FULFILLED'] },
+        },
+      });
+      if (activeRequests > 0) {
+        throw new ConflictError(
+          'Cannot delete user with active pending/approved/reserved requests. Suspend the account or resolve requests first.'
+        );
+      }
+    }
+
+    await this.userRepo.delete(targetUserId);
+  }
+
+  /**
+   * Self-service: Change password after verifying current password.
+   */
+  public async changePassword(
+    userId: string,
+    currentPassword: string,
+    newPassword: string
+  ): Promise<void> {
+    const user = await this.userRepo.findById(userId);
+    if (!user) {
+      throw new NotFoundError('User not found');
+    }
+
+    const isValid = verifyPassword(currentPassword, user.passwordHash);
+    if (!isValid) {
+      throw new UnauthorizedError('Current password is incorrect');
+    }
+
+    const passwordHash = hashPassword(newPassword);
+    await this.userRepo.update(userId, { passwordHash });
   }
 
   /**

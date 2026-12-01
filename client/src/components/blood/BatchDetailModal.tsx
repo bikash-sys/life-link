@@ -2,7 +2,7 @@ import React from 'react';
 import { X, Building2, MapPin, Calendar, CheckCircle2, ShieldCheck } from 'lucide-react';
 import { BloodBatchItem } from '../../types';
 import { StatusBadge } from '../common/StatusBadge';
-import { BLOOD_GROUP_THRESHOLDS } from '../../mock/mockData';
+import { BLOOD_GROUP_THRESHOLDS } from '../../constants/blood';
 
 interface BatchDetailModalProps {
   batch: BloodBatchItem | null;

@@ -60,7 +60,7 @@ const URGENCY_RANK: Record<UrgencyLevel, number> = {
 };
 
 export class RequestService {
-  private static requestsStore: Map<string, RequestRecord> = new Map();
+  public static requestsStore: Map<string, RequestRecord> = new Map();
   private static statusHistoryStore: Map<string, RequestStatusHistoryRecord[]> = new Map();
   private static transactionsStore: Map<string, RequestTransactionRecord[]> = new Map();
   private static idempotencyKeysStore: Set<string> = new Set();
@@ -95,8 +95,11 @@ export class RequestService {
 
   private async verifyFacilityStaffAccess(facilityId: string, actor: AuthUser): Promise<void> {
     if (actor.role === 'ADMIN') return;
-    if (actor.role !== 'FACILITY_STAFF') {
+    if (actor.role !== 'FACILITY_STAFF' && actor.role !== 'HOSPITAL') {
       throw new ForbiddenError('Only facility staff or administrators can perform this action');
+    }
+    if (actor.role === 'HOSPITAL' && actor.approvalStatus && actor.approvalStatus !== 'APPROVED') {
+      throw new ForbiddenError('Hospital account must be approved to manage facility requests');
     }
     const facility = await this.facilityService.getFacilityById(facilityId);
     const isAssigned = actor.facilityId === facilityId;
@@ -109,7 +112,10 @@ export class RequestService {
   private async verifyReadAccess(request: RequestRecord, actor: AuthUser): Promise<void> {
     if (actor.role === 'ADMIN') return;
     if (request.requesterId === actor.id) return;
-    if (actor.role === 'FACILITY_STAFF') {
+    if (actor.role === 'FACILITY_STAFF' || actor.role === 'HOSPITAL') {
+      if (actor.role === 'HOSPITAL' && actor.approvalStatus && actor.approvalStatus !== 'APPROVED') {
+        throw new ForbiddenError('Hospital account must be approved to access facility requests');
+      }
       if (actor.facilityId === request.facilityId) return;
       try {
         const facility = await this.facilityService.getFacilityById(request.facilityId);
@@ -341,7 +347,10 @@ export class RequestService {
 
     if (actor.role === 'USER') {
       effectiveRequesterId = actor.id;
-    } else if (actor.role === 'FACILITY_STAFF') {
+    } else if (actor.role === 'FACILITY_STAFF' || actor.role === 'HOSPITAL') {
+      if (actor.role === 'HOSPITAL' && actor.approvalStatus && actor.approvalStatus !== 'APPROVED') {
+        throw new ForbiddenError('Hospital account must be approved to access facility requests');
+      }
       if (filters.scope === 'mine') {
         effectiveRequesterId = actor.id;
       } else if (filters.facilityId) {
@@ -359,7 +368,7 @@ export class RequestService {
       const prisma = getPrismaClient();
       const where: Record<string, unknown> = {};
 
-      if (actor.role === 'FACILITY_STAFF' && !effectiveRequesterId && !effectiveFacilityId) {
+      if ((actor.role === 'FACILITY_STAFF' || actor.role === 'HOSPITAL') && !effectiveRequesterId && !effectiveFacilityId) {
         where.OR = [
           { requesterId: actor.id },
           ...(actor.facilityId ? [{ facilityId: actor.facilityId }] : []),
@@ -415,7 +424,7 @@ export class RequestService {
 
     if (actor.role === 'USER') {
       items = items.filter((r) => r.requesterId === actor.id);
-    } else if (actor.role === 'FACILITY_STAFF') {
+    } else if (actor.role === 'FACILITY_STAFF' || actor.role === 'HOSPITAL') {
       if (effectiveRequesterId) {
         items = items.filter((r) => r.requesterId === effectiveRequesterId);
       } else if (effectiveFacilityId) {

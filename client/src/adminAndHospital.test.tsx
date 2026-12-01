@@ -2,12 +2,13 @@ import { render, screen, fireEvent, act } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, it, expect, vi } from 'vitest';
 import { LoginPage } from './pages/LoginPage';
+import { RegisterPage } from './pages/RegisterPage';
 import { AdminDashboardPage } from './pages/AdminDashboardPage';
 import { AuthProvider } from './context/AuthContext';
 import { apiClient } from './api/client';
 
-describe('Admin Account & Hospital Approval Frontend System', () => {
-  it('renders role selector tabs for General User, Hospital Facility, and Platform Admin', async () => {
+describe('Unified Authentication, Registration & Hospital Approval System', () => {
+  it('renders single unified LoginPage with empty email/password and zero demo credentials', async () => {
     await act(async () => {
       render(
         <AuthProvider>
@@ -18,55 +19,53 @@ describe('Admin Account & Hospital Approval Frontend System', () => {
       );
     });
 
-    expect(screen.getByRole('button', { name: /General User/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Hospital Facility/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Platform Admin/i })).toBeInTheDocument();
+    const emailInput = screen.getByLabelText(/Email Address/i) as HTMLInputElement;
+    const passwordInput = screen.getByLabelText(/^Password$/i) as HTMLInputElement;
+    expect(emailInput.value).toBe('');
+    expect(passwordInput.value).toBe('');
+    expect(screen.queryByText(/Demo/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Platform Admin/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Register/i })).toBeInTheDocument();
   });
 
-  it('switches to Platform Admin and displays administrator guidance', async () => {
+  it('renders single RegisterPage with Normal User and Hospital selector and validates password match', async () => {
     await act(async () => {
       render(
         <AuthProvider>
-          <MemoryRouter initialEntries={['/login']}>
-            <LoginPage />
+          <MemoryRouter initialEntries={['/register']}>
+            <RegisterPage />
           </MemoryRouter>
         </AuthProvider>
       );
     });
 
-    const adminTab = screen.getByRole('button', { name: /Platform Admin/i });
-    fireEvent.click(adminTab);
+    expect(screen.getByText('Register as')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Normal User/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Hospital/i })).toBeInTheDocument();
 
-    expect(screen.getByText(/Administrator Sign In|Sign In to Platform/i)).toBeInTheDocument();
-    expect(screen.getByText(/Restricted access for system administrators/i)).toBeInTheDocument();
+    // Switch to Hospital registration
+    fireEvent.click(screen.getByRole('button', { name: /^Hospital$/i }));
+    expect(screen.getByLabelText(/Hospital \/ Facility Name/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Contact Person's Name/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Facility Address/i)).toBeInTheDocument();
+
+    // Test password mismatch validation
+    fireEvent.change(screen.getByLabelText(/Hospital \/ Facility Name/i), { target: { value: 'City Hospital' } });
+    fireEvent.change(screen.getByLabelText(/Contact Person's Name/i), { target: { value: 'Dr. Jane' } });
+    fireEvent.change(screen.getByLabelText(/Email Address/i), { target: { value: 'city@hospital.org' } });
+    fireEvent.change(screen.getByLabelText(/Phone Number/i), { target: { value: '+91-9811111111' } });
+    fireEvent.change(screen.getByLabelText(/Facility Address/i), { target: { value: '123 Medical Rd' } });
+    fireEvent.change(screen.getByLabelText(/^City$/i), { target: { value: 'Mumbai' } });
+    fireEvent.change(screen.getByLabelText(/^State$/i), { target: { value: 'MH' } });
+    fireEvent.change(screen.getByLabelText(/Postal Code/i), { target: { value: '400001' } });
+    fireEvent.change(screen.getByLabelText(/^Password$/i), { target: { value: 'StrongPass1' } });
+    fireEvent.change(screen.getByLabelText(/Confirm Password/i), { target: { value: 'Different1' } });
+
+    fireEvent.click(screen.getByRole('button', { name: /Submit Hospital Registration/i }));
+    expect(await screen.findByText(/Password and confirm password do not match/i)).toBeInTheDocument();
   });
 
-  it('toggles hospital registration mode and renders healthcare facility fields', async () => {
-    await act(async () => {
-      render(
-        <AuthProvider>
-          <MemoryRouter initialEntries={['/login']}>
-            <LoginPage />
-          </MemoryRouter>
-        </AuthProvider>
-      );
-    });
-
-    // Ensure Hospital tab
-    fireEvent.click(screen.getByRole('button', { name: /Hospital Facility/i }));
-
-    // Click register mode toggle
-    const toggleBtn = screen.getByRole('button', { name: /Need an account\? Register/i });
-    fireEvent.click(toggleBtn);
-
-    expect(screen.getByLabelText(/Hospital \/ Institution Name/i)).toBeInTheDocument();
-    expect(screen.getByLabelText(/Authorized Contact Person/i)).toBeInTheDocument();
-    expect(screen.getByLabelText(/Contact Phone Number/i)).toBeInTheDocument();
-    expect(screen.getByLabelText(/Physical Facility Address/i)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Submit Hospital Application/i })).toBeInTheDocument();
-  });
-
-  it('renders dedicated Hospital Pending Approval screen when pending error occurs', async () => {
+  it('renders Hospital Pending Approval screen when pending error occurs during login', async () => {
     vi.spyOn(apiClient, 'login').mockRejectedValueOnce(
       new Error('Your hospital registration is pending admin approval.')
     );
@@ -81,14 +80,15 @@ describe('Admin Account & Hospital Approval Frontend System', () => {
       );
     });
 
-    fireEvent.click(screen.getByRole('button', { name: /Access Dashboard/i }));
+    fireEvent.change(screen.getByLabelText(/Email Address/i), { target: { value: 'pending@hosp.org' } });
+    fireEvent.change(screen.getByLabelText(/^Password$/i), { target: { value: 'Pass1234!' } });
+    fireEvent.click(screen.getByRole('button', { name: /Sign In/i }));
 
-    await screen.findByText('Registration Pending Approval');
-    expect(screen.getByText(/Your hospital registration is pending admin approval\./i)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Back to Sign In/i })).toBeInTheDocument();
+    await screen.findByText('Application Pending Approval');
+    expect(screen.getByRole('button', { name: /Back to Login/i })).toBeInTheDocument();
   });
 
-  it('renders dedicated Hospital Registration Rejected screen when rejected error occurs', async () => {
+  it('renders Hospital Rejection screen when rejected error occurs during login', async () => {
     vi.spyOn(apiClient, 'login').mockRejectedValueOnce(
       new Error('Your hospital account registration was rejected. Please contact administrator.')
     );
@@ -103,11 +103,12 @@ describe('Admin Account & Hospital Approval Frontend System', () => {
       );
     });
 
-    fireEvent.click(screen.getByRole('button', { name: /Access Dashboard/i }));
+    fireEvent.change(screen.getByLabelText(/Email Address/i), { target: { value: 'rejected@hosp.org' } });
+    fireEvent.change(screen.getByLabelText(/^Password$/i), { target: { value: 'Pass1234!' } });
+    fireEvent.click(screen.getByRole('button', { name: /Sign In/i }));
 
-    await screen.findByText('Hospital Registration Rejected');
-    expect(screen.getByText(/Your hospital account registration was rejected\./i)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Back to Sign In/i })).toBeInTheDocument();
+    await screen.findByText('Registration Not Approved');
+    expect(screen.getByRole('button', { name: /Back to Login/i })).toBeInTheDocument();
   });
 
   it('AdminDashboardPage denies access when user is not an authenticated ADMIN', async () => {

@@ -80,3 +80,65 @@ export const getMeHandler = async (
     next(error);
   }
 };
+
+export const updateProfileHandler = async (
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    if (!req.user?.id) {
+      throw new UnauthorizedError('Authentication required');
+    }
+    const { fullName, phone } = req.body;
+    const updated = await userService.updateUser(
+      req.user.id,
+      { fullName, phone },
+      req.user
+    );
+
+    res.status(200).json({
+      status: 'success',
+      message: 'Profile updated successfully',
+      data: { user: updated },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const changePasswordHandler = async (
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    if (!req.user?.id) {
+      throw new UnauthorizedError('Authentication required');
+    }
+    const { currentPassword, newPassword } = req.body;
+    if (!currentPassword || !newPassword) {
+      res.status(400).json({
+        status: 'error',
+        message: 'Current password and new password are required',
+      });
+      return;
+    }
+    if (String(newPassword).length < 8) {
+      res.status(400).json({
+        status: 'error',
+        message: 'New password must be at least 8 characters long',
+      });
+      return;
+    }
+
+    await userService.changePassword(req.user.id, String(currentPassword), String(newPassword));
+
+    res.status(200).json({
+      status: 'success',
+      message: 'Password changed successfully',
+    });
+  } catch (error) {
+    next(error);
+  }
+};

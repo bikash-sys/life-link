@@ -17,17 +17,27 @@ const BLOOD_GROUPS: BloodGroup[] = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 
 
 interface RequestFormProps {
   onCreated: (created: RequestRecord) => void;
+  initialValues?: {
+    requestType?: RequestType;
+    bloodGroup?: BloodGroup;
+    bloodComponentId?: string;
+    medicineId?: string;
+    facilityId?: string;
+    quantity?: number;
+    urgency?: UrgencyLevel;
+    city?: string;
+  };
 }
 
-export const RequestForm: React.FC<RequestFormProps> = ({ onCreated }) => {
-  const [requestType, setRequestType] = useState<RequestType>('BLOOD');
-  const [bloodGroup, setBloodGroup] = useState<BloodGroup>('O+');
-  const [bloodComponentId, setBloodComponentId] = useState('');
-  const [medicineId, setMedicineId] = useState('');
-  const [quantity, setQuantity] = useState<number>(1);
-  const [urgency, setUrgency] = useState<UrgencyLevel>('NORMAL');
-  const [cityFilter, setCityFilter] = useState('');
-  const [facilityId, setFacilityId] = useState('');
+export const RequestForm: React.FC<RequestFormProps> = ({ onCreated, initialValues }) => {
+  const [requestType, setRequestType] = useState<RequestType>(initialValues?.requestType || 'BLOOD');
+  const [bloodGroup, setBloodGroup] = useState<BloodGroup>(initialValues?.bloodGroup || 'O+');
+  const [bloodComponentId, setBloodComponentId] = useState(initialValues?.bloodComponentId || '');
+  const [medicineId, setMedicineId] = useState(initialValues?.medicineId || '');
+  const [quantity, setQuantity] = useState<number>(initialValues?.quantity || 1);
+  const [urgency, setUrgency] = useState<UrgencyLevel>(initialValues?.urgency || 'NORMAL');
+  const [cityFilter, setCityFilter] = useState(initialValues?.city || '');
+  const [facilityId, setFacilityId] = useState(initialValues?.facilityId || '');
   const [clinicalNotes, setClinicalNotes] = useState('');
 
   const [facilities, setFacilities] = useState<Facility[]>([]);

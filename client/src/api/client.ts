@@ -86,6 +86,7 @@ export const apiClient = {
     password: string;
     fullName: string;
     phone: string;
+    city?: string;
   }): Promise<{ user: AuthUser; token: string }> {
     const res = await apiFetch<{ data: { user: AuthUser; token: string } }>('/auth/register', {
       method: 'POST',
@@ -100,6 +101,9 @@ export const apiClient = {
     contactPerson: string;
     phone: string;
     address: string;
+    city?: string;
+    state?: string;
+    postalCode?: string;
     password: string;
   }): Promise<{ message: string; hospital: AuthUser }> {
     const res = await apiFetch<{ message: string; data: AuthUser }>('/auth/register-hospital', {
@@ -329,6 +333,223 @@ export const apiClient = {
   ): Promise<RequestRecord> {
     const res = await apiFetch<{ data: RequestRecord }>(`/requests/${id}/fulfil`, {
       method: 'PATCH',
+      body: JSON.stringify(payload),
+    });
+    return res.data;
+  },
+
+  async getAdminOverview(): Promise<{
+    stats: any;
+    recentRegistrations: any[];
+    recentRequests: any[];
+  }> {
+    const res = await apiFetch<{ data: { stats: any; recentRegistrations: any[]; recentRequests: any[] } }>('/admin/overview');
+    return res.data;
+  },
+
+  async listUsers(params?: {
+    role?: string;
+    status?: string;
+    search?: string;
+    createdFrom?: string;
+    createdTo?: string;
+    limit?: number;
+    offset?: number;
+  }): Promise<{ data: any[]; total: number }> {
+    const qs = new URLSearchParams();
+    if (params?.role) qs.set('role', params.role);
+    if (params?.status) qs.set('status', params.status);
+    if (params?.search) qs.set('search', params.search);
+    if (params?.createdFrom) qs.set('createdFrom', params.createdFrom);
+    if (params?.createdTo) qs.set('createdTo', params.createdTo);
+    if (params?.limit) qs.set('limit', String(params.limit));
+    if (params?.offset) qs.set('offset', String(params.offset));
+    return apiFetch(`/admin/users?${qs.toString()}`);
+  },
+
+  async getUserDetails(id: string): Promise<any> {
+    const res = await apiFetch<{ data: any }>(`/admin/users/${id}`);
+    return res.data;
+  },
+
+  async updateUser(
+    id: string,
+    updates: {
+      fullName?: string;
+      phone?: string;
+      status?: 'ACTIVE' | 'SUSPENDED';
+      role?: string;
+      hospitalName?: string;
+      contactPerson?: string;
+      address?: string;
+    }
+  ): Promise<any> {
+    const res = await apiFetch<{ data: { user: any } }>(`/admin/users/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(updates),
+    });
+    return res.data.user;
+  },
+
+  async resetUserPassword(id: string, newPassword: string): Promise<void> {
+    await apiFetch(`/admin/users/${id}/reset-password`, {
+      method: 'POST',
+      body: JSON.stringify({ newPassword }),
+    });
+  },
+
+  async deleteUser(id: string): Promise<void> {
+    await apiFetch(`/admin/users/${id}`, { method: 'DELETE' });
+  },
+
+  async getHospitalDetails(id: string): Promise<any> {
+    const res = await apiFetch<{ data: any }>(`/admin/hospitals/${id}`);
+    return res.data;
+  },
+
+  async updateMyProfile(updates: { fullName?: string; phone?: string }): Promise<AuthUser> {
+    const res = await apiFetch<{ data: { user: AuthUser } }>('/auth/profile', {
+      method: 'PATCH',
+      body: JSON.stringify(updates),
+    });
+    return res.data.user;
+  },
+
+  async changeMyPassword(currentPassword: string, newPassword: string): Promise<void> {
+    await apiFetch('/auth/change-password', {
+      method: 'POST',
+      body: JSON.stringify({ currentPassword, newPassword }),
+    });
+  },
+
+  async checkBloodAvailability(params: {
+    bloodGroup: BloodGroup;
+    componentId?: string;
+    quantity: number;
+    city?: string;
+  }): Promise<any> {
+    const qs = new URLSearchParams({
+      bloodGroup: params.bloodGroup,
+      quantity: String(params.quantity),
+    });
+    if (params.componentId) qs.set('componentId', params.componentId);
+    if (params.city) qs.set('city', params.city);
+    const res = await apiFetch<{ data: any }>(`/availability/blood?${qs.toString()}`);
+    return res.data;
+  },
+
+  async checkMedicineAvailability(params: {
+    medicineId: string;
+    quantity: number;
+    city?: string;
+    allowPartial?: boolean;
+  }): Promise<any> {
+    const qs = new URLSearchParams({
+      medicineId: params.medicineId,
+      quantity: String(params.quantity),
+      allowPartial: String(Boolean(params.allowPartial)),
+    });
+    if (params.city) qs.set('city', params.city);
+    const res = await apiFetch<{ data: any }>(`/availability/medicine?${qs.toString()}`);
+    return res.data;
+  },
+
+  async listAllAdminRequests(params?: {
+    status?: RequestStatus | '';
+    requestType?: RequestType | '';
+    urgency?: UrgencyLevel | '';
+    search?: string;
+    date?: string;
+    sortBy?: string;
+    sortOrder?: 'asc' | 'desc';
+    page?: number;
+    limit?: number;
+  }): Promise<{ data: RequestRecord[]; pagination: { total: number; page: number; totalPages: number } }> {
+    const qs = new URLSearchParams();
+    if (params?.status) qs.set('status', params.status);
+    if (params?.requestType) qs.set('requestType', params.requestType);
+    if (params?.urgency) qs.set('urgency', params.urgency);
+    if (params?.search) qs.set('search', params.search);
+    if (params?.date) qs.set('date', params.date);
+    if (params?.sortBy) qs.set('sortBy', params.sortBy);
+    if (params?.sortOrder) qs.set('sortOrder', params.sortOrder);
+    if (params?.page) qs.set('page', String(params.page));
+    if (params?.limit) qs.set('limit', String(params.limit));
+    return apiFetch(`/admin/requests?${qs.toString()}`);
+  },
+
+  async getAdminRequestById(id: string): Promise<RequestRecord> {
+    const res = await apiFetch<{ data: RequestRecord }>(`/admin/requests/${id}`);
+    return res.data;
+  },
+
+  async adminApproveRequest(id: string, notes?: string): Promise<RequestRecord> {
+    const res = await apiFetch<{ data: RequestRecord }>(`/admin/requests/${id}/approve`, {
+      method: 'PATCH',
+      body: JSON.stringify({ notes }),
+    });
+    return res.data;
+  },
+
+  async adminRejectRequest(id: string, notes?: string): Promise<RequestRecord> {
+    const res = await apiFetch<{ data: RequestRecord }>(`/admin/requests/${id}/reject`, {
+      method: 'PATCH',
+      body: JSON.stringify({ notes }),
+    });
+    return res.data;
+  },
+
+  async adminCancelRequest(id: string, notes?: string): Promise<RequestRecord> {
+    const res = await apiFetch<{ data: RequestRecord }>(`/admin/requests/${id}/cancel`, {
+      method: 'PATCH',
+      body: JSON.stringify({ notes }),
+    });
+    return res.data;
+  },
+
+  async listBloodInventory(params?: { facilityId?: string; bloodGroup?: string; limit?: number }): Promise<BloodInventoryBatch[]> {
+    const qs = new URLSearchParams();
+    if (params?.facilityId) qs.set('facilityId', params.facilityId);
+    if (params?.bloodGroup) qs.set('bloodGroup', params.bloodGroup);
+    qs.set('limit', String(params?.limit || 100));
+    const res = await apiFetch<{ data: BloodInventoryBatch[] }>(`/blood-inventory?${qs.toString()}`);
+    return res.data;
+  },
+
+  async createBloodBatch(payload: {
+    facilityId: string;
+    componentId: string;
+    bloodGroup: BloodGroup;
+    batchNumber: string;
+    totalUnits: number;
+    collectionDate: string;
+    expiryDate: string;
+  }): Promise<BloodInventoryBatch> {
+    const res = await apiFetch<{ data: BloodInventoryBatch }>('/blood-inventory', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    return res.data;
+  },
+
+  async listMedicineInventory(params?: { facilityId?: string; limit?: number }): Promise<MedicineInventoryBatch[]> {
+    const qs = new URLSearchParams();
+    if (params?.facilityId) qs.set('facilityId', params.facilityId);
+    qs.set('limit', String(params?.limit || 100));
+    const res = await apiFetch<{ data: MedicineInventoryBatch[] }>(`/medicine-inventory?${qs.toString()}`);
+    return res.data;
+  },
+
+  async createMedicineBatch(payload: {
+    facilityId: string;
+    medicineId: string;
+    batchNumber: string;
+    totalUnits: number;
+    expiryDate: string;
+    manufacturer?: string;
+  }): Promise<MedicineInventoryBatch> {
+    const res = await apiFetch<{ data: MedicineInventoryBatch }>('/medicine-inventory', {
+      method: 'POST',
       body: JSON.stringify(payload),
     });
     return res.data;

@@ -1,6 +1,6 @@
 import React from 'react';
 import { BloodBatchItem } from '../../types';
-import { BLOOD_GROUP_THRESHOLDS } from '../../mock/mockData';
+import { BLOOD_GROUP_THRESHOLDS } from '../../constants/blood';
 
 interface BloodOverviewStripProps {
   batches: BloodBatchItem[];

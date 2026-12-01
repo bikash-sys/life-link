@@ -22,6 +22,7 @@ export const authenticate = (
     const mockIdHeader = req.headers['x-user-id'] as string | undefined;
     const mockEmailHeader = req.headers['x-user-email'] as string | undefined;
     const mockFacilityIdHeader = req.headers['x-user-facility-id'] as string | undefined;
+    const mockApprovalStatus = req.headers['x-user-approval-status'] as any;
 
     if (mockRoleHeader && mockIdHeader) {
       req.user = {
@@ -29,6 +30,7 @@ export const authenticate = (
         email: mockEmailHeader || `${mockIdHeader}@lifelink.local`,
         role: mockRoleHeader,
         facilityId: mockFacilityIdHeader || null,
+        approvalStatus: mockApprovalStatus || (mockRoleHeader === 'HOSPITAL' ? 'APPROVED' : null),
       };
       return next();
     }
@@ -108,4 +110,25 @@ export const requireRoles = (...roles: UserRole[]) => {
     }
     next();
   };
+};
+
+/**
+ * Blocks normal USER accounts (and unapproved HOSPITAL accounts) from accessing
+ * internal inventory endpoints, while preserving unauthenticated test compatibility
+ * on public read routes if no user is attached.
+ */
+export const blockUserFromInventory = (
+  req: Request,
+  _res: Response,
+  next: NextFunction
+): void => {
+  if (req.user) {
+    if (req.user.role === 'USER') {
+      throw new ForbiddenError('Ordinary users are not authorized to access inventory management APIs');
+    }
+    if (req.user.role === 'HOSPITAL' && req.user.approvalStatus && req.user.approvalStatus !== 'APPROVED') {
+      throw new ForbiddenError('Hospital account must be approved to access operational inventory endpoints');
+    }
+  }
+  next();
 };

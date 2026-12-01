@@ -10,6 +10,7 @@ import medicineRoutes from './routes/medicine.routes.js';
 import medicineInventoryRoutes from './routes/medicineInventory.routes.js';
 import requestRoutes from './routes/request.routes.js';
 import matchingRoutes from './routes/matching.routes.js';
+import availabilityRoutes from './routes/availability.routes.js';
 import { errorHandler } from './middleware/errorHandler.middleware.js';
 
 dotenv.config({ path: '../.env' });
@@ -50,6 +51,7 @@ app.use('/api/medicines', medicineRoutes);
 app.use('/api/medicine-inventory', medicineInventoryRoutes);
 app.use('/api/requests', requestRoutes);
 app.use('/api/matching', matchingRoutes);
+app.use('/api/availability', availabilityRoutes);
 
 // Catch-all 404 handler for unmapped routes
 app.use((_req: Request, res: Response) => {

@@ -25,6 +25,7 @@ export const registerSchema = z
       .trim()
       .min(7, 'Phone number must be at least 7 characters')
       .max(30, 'Phone number cannot exceed 30 characters'),
+    city: z.string().trim().max(100).optional(),
     role: z.string().optional(),
   })
   .strict();
@@ -71,6 +72,9 @@ export const registerHospitalSchema = z
       .trim()
       .min(5, 'Address must be at least 5 characters')
       .max(255, 'Address cannot exceed 255 characters'),
+    city: z.string().trim().max(100).optional(),
+    state: z.string().trim().max(100).optional(),
+    postalCode: z.string().trim().max(20).optional(),
     password: z
       .string()
       .min(8, 'Password must be at least 8 characters long')

@@ -250,6 +250,16 @@ export class InventoryService {
     if (actor.role === 'USER') {
       throw new ForbiddenError('Ordinary users are not authorized to manage inventory');
     }
+    if (actor.role === 'HOSPITAL') {
+      if (actor.approvalStatus && actor.approvalStatus !== 'APPROVED') {
+        throw new ForbiddenError('Hospital account must be approved to manage inventory');
+      }
+      if (actor.facilityId !== facilityId) {
+        throw new ForbiddenError(
+          'Hospitals are not authorized to modify inventory for another facility'
+        );
+      }
+    }
     if (actor.role === 'FACILITY_STAFF' && actor.facilityId !== facilityId) {
       throw new ForbiddenError(
         'Facility staff are not authorized to modify inventory for a facility they do not manage'

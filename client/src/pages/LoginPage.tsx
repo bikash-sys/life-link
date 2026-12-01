@@ -1,608 +1,258 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import {
-  Activity,
-  Lock,
-  Mail,
-  ShieldCheck,
-  CheckCircle2,
-  HeartHandshake,
-  ArrowRight,
-  Database,
-  Building2,
-  Clock,
-  XCircle,
-  Phone,
-  MapPin,
-  User,
-  AlertTriangle,
-} from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { Activity, Eye, EyeOff, Lock, Mail, Clock, XCircle, AlertTriangle, ArrowRight } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { MedicalNotice } from '../components/common/MedicalNotice';
 
-type AccountRoleTab = 'USER' | 'HOSPITAL' | 'ADMIN';
-type AuthMode = 'LOGIN' | 'REGISTER';
 type ScreenView = 'FORM' | 'PENDING_APPROVAL' | 'REJECTED';
 
 export const LoginPage: React.FC = () => {
   const navigate = useNavigate();
-  const { login, register, registerHospital } = useAuth();
+  const { login } = useAuth();
 
-  const [activeRole, setActiveRole] = useState<AccountRoleTab>('HOSPITAL');
-  const [authMode, setAuthMode] = useState<AuthMode>('LOGIN');
-  const [screenView, setScreenView] = useState<ScreenView>('FORM');
-
-  // Form Fields
-  const [email, setEmail] = useState('contact@mercygeneral.org');
-  const [password, setPassword] = useState('HospitalSecret2026!');
-  const [fullName, setFullName] = useState('');
-  const [phone, setPhone] = useState('');
-  const [hospitalName, setHospitalName] = useState('');
-  const [contactPerson, setContactPerson] = useState('');
-  const [address, setAddress] = useState('');
-
-  // Status & Feedback
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [statusReason, setStatusReason] = useState<string>('');
-
-  const handleRoleTabChange = (role: AccountRoleTab) => {
-    setActiveRole(role);
-    setErrorMsg(null);
-    setScreenView('FORM');
-
-    if (role === 'ADMIN') {
-      setAuthMode('LOGIN');
-      setEmail('bikjha2007@gmail.com');
-      setPassword('Bikash123');
-    } else if (role === 'HOSPITAL') {
-      setEmail('contact@mercygeneral.org');
-      setPassword('HospitalSecret2026!');
-    } else {
-      setEmail('donor.jane@example.com');
-      setPassword('SecurePassword123!');
-    }
-  };
-
-  const handleDemoFill = () => {
-    setErrorMsg(null);
-    if (activeRole === 'ADMIN') {
-      setEmail('bikjha2007@gmail.com');
-      setPassword('Bikash123');
-    } else if (activeRole === 'HOSPITAL') {
-      if (authMode === 'LOGIN') {
-        setEmail('contact@mercygeneral.org');
-        setPassword('HospitalSecret2026!');
-      } else {
-        setHospitalName('Metro City Central Hospital');
-        setEmail('admin@metrocentral.org');
-        setContactPerson('Dr. Angela Davis');
-        setPhone('+1-555-8822');
-        setAddress('450 Healthcare Way, Suite 100, Metro City');
-        setPassword('HospitalPass2026!');
-      }
-    } else {
-      if (authMode === 'LOGIN') {
-        setEmail('donor.jane@example.com');
-        setPassword('SecurePassword123!');
-      } else {
-        setFullName('Robert Chen');
-        setEmail('robert.chen@example.com');
-        setPhone('+1-555-3344');
-        setPassword('PatientPass2026!');
-      }
-    }
-  };
+  const [screenView, setScreenView] = useState<ScreenView>('FORM');
+  const [statusReason, setStatusReason] = useState('');
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setIsLoading(true);
     setErrorMsg(null);
 
+    if (!email.trim() || !password) {
+      setErrorMsg('Please enter both your email address and password.');
+      return;
+    }
+
+    setIsLoading(true);
     try {
-      if (authMode === 'LOGIN') {
-        const profile = await login(email, password);
-        setIsLoading(false);
-        if (profile.role === 'ADMIN') {
-          navigate('/admin');
-        } else {
-          navigate('/dashboard');
-        }
+      const profile = await login(email.trim(), password);
+      if (profile.role === 'ADMIN') {
+        navigate('/admin');
+      } else if (profile.role === 'HOSPITAL') {
+        navigate('/hospital');
       } else {
-        // Registration Flow
-        if (activeRole === 'HOSPITAL') {
-          const res = await registerHospital({
-            hospitalName,
-            email,
-            contactPerson,
-            phone,
-            address,
-            password,
-          });
-          setIsLoading(false);
-          setStatusReason(res.message);
-          setScreenView('PENDING_APPROVAL');
-        } else {
-          // Normal User Registration
-          await register({
-            fullName,
-            email,
-            phone,
-            password,
-          });
-          setIsLoading(false);
-          navigate('/dashboard');
-        }
+        navigate('/dashboard');
       }
     } catch (err: any) {
-      setIsLoading(false);
-      const rawMessage: string = err.message || 'Authentication failed. Please verify credentials.';
-
-      if (rawMessage.toLowerCase().includes('pending admin approval') || rawMessage.toLowerCase().includes('pending')) {
-        setStatusReason(rawMessage);
+      const msg = err.message || 'Authentication failed. Please check your credentials.';
+      if (msg.toLowerCase().includes('pending admin approval')) {
         setScreenView('PENDING_APPROVAL');
-      } else if (rawMessage.toLowerCase().includes('rejected')) {
-        setStatusReason(rawMessage);
+      } else if (msg.toLowerCase().includes('rejected')) {
+        setStatusReason(msg);
         setScreenView('REJECTED');
       } else {
-        setErrorMsg(rawMessage);
+        setErrorMsg(msg);
       }
+    } finally {
+      setIsLoading(false);
     }
   };
 
   return (
-    <div className="login-page-container">
-      <div className="login-card-wrapper">
-        {/* Left Side: Authentication Flow */}
-        <div className="login-form-pane">
-          <div className="login-brand-header">
-            <div className="login-brand-badge">
-              <Activity size={24} className="login-brand-icon" />
+    <div style={{ minHeight: '100vh', background: '#f8fafc', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1.5rem' }}>
+      <div style={{ width: '100%', maxWidth: '440px', background: '#ffffff', borderRadius: '0.75rem', border: '1px solid #e2e8f0', boxShadow: '0 4px 16px rgba(15, 23, 42, 0.06)', padding: '2rem' }}>
+        {/* LifeLink Brand Header */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', marginBottom: '1.75rem' }}>
+          <div style={{ background: '#2563eb', color: '#ffffff', padding: '0.5rem', borderRadius: '0.5rem', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <Activity size={22} />
+          </div>
+          <div>
+            <div style={{ fontWeight: 800, fontSize: '1.25rem', color: '#0f172a', letterSpacing: '-0.025em', lineHeight: 1.1 }}>
+              LifeLink
             </div>
-            <div>
-              <span className="login-brand-name">LifeLink</span>
-              <p className="login-brand-tagline">Connecting Blood, Medicine and Care.</p>
+            <div style={{ fontSize: '0.75rem', color: '#64748b', fontWeight: 500 }}>
+              Blood &amp; Essential Medicine Network
             </div>
           </div>
+        </div>
 
-          {/* SCREEN VIEW: HOSPITAL PENDING APPROVAL */}
-          {screenView === 'PENDING_APPROVAL' && (
-            <div style={{ textAlign: 'center', padding: '1.5rem 0' }}>
-              <div style={{ width: '64px', height: '64px', borderRadius: '50%', background: '#fef3c7', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 1.25rem auto' }}>
-                <Clock size={36} color="#d97706" />
-              </div>
-              <h2 style={{ fontSize: '1.35rem', fontWeight: 800, color: '#0f172a', marginBottom: '0.5rem' }}>
-                Registration Pending Approval
-              </h2>
-              <div style={{ background: '#fffbeb', border: '1px solid #fde68a', borderRadius: '6px', padding: '0.85rem 1rem', color: '#92400e', fontSize: '0.88rem', fontWeight: 600, marginBottom: '1.25rem' }}>
-                {statusReason || 'Your hospital registration is pending admin approval.'}
-              </div>
-              <p style={{ fontSize: '0.85rem', color: '#64748b', lineHeight: 1.5, marginBottom: '1.5rem' }}>
-                To maintain healthcare security and cross-matching compliance, all hospital accounts undergo administrative review. An administrator will verify your institutional credentials before access is granted.
+        {screenView === 'PENDING_APPROVAL' && (
+          <div style={{ textAlign: 'center', padding: '1rem 0' }}>
+            <div style={{ width: '56px', height: '56px', borderRadius: '9999px', background: '#fef3c7', color: '#d97706', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 1rem' }}>
+              <Clock size={28} />
+            </div>
+            <h1 style={{ fontSize: '1.25rem', fontWeight: 700, color: '#0f172a', margin: '0 0 0.5rem' }}>
+              Application Pending Approval
+            </h1>
+            <p style={{ fontSize: '0.875rem', color: '#475569', lineHeight: 1.5, marginBottom: '1.5rem' }}>
+              Your hospital registration is currently pending administrator approval. You will be able to access hospital services once your registration has been approved.
+            </p>
+            <button
+              type="button"
+              onClick={() => { setScreenView('FORM'); setPassword(''); }}
+              style={{ width: '100%', padding: '0.65rem 1rem', borderRadius: '0.5rem', background: '#2563eb', color: '#ffffff', border: 'none', fontWeight: 600, fontSize: '0.875rem', cursor: 'pointer' }}
+            >
+              Back to Login
+            </button>
+          </div>
+        )}
+
+        {screenView === 'REJECTED' && (
+          <div style={{ textAlign: 'center', padding: '1rem 0' }}>
+            <div style={{ width: '56px', height: '56px', borderRadius: '9999px', background: '#fee2e2', color: '#dc2626', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 1rem' }}>
+              <XCircle size={28} />
+            </div>
+            <h1 style={{ fontSize: '1.25rem', fontWeight: 700, color: '#0f172a', margin: '0 0 0.5rem' }}>
+              Registration Not Approved
+            </h1>
+            <p style={{ fontSize: '0.875rem', color: '#991b1b', background: '#fef2f2', border: '1px solid #fecaca', borderRadius: '0.5rem', padding: '0.75rem', lineHeight: 1.5, marginBottom: '1.5rem' }}>
+              {statusReason}
+            </p>
+            <button
+              type="button"
+              onClick={() => { setScreenView('FORM'); setPassword(''); }}
+              style={{ width: '100%', padding: '0.65rem 1rem', borderRadius: '0.5rem', background: '#2563eb', color: '#ffffff', border: 'none', fontWeight: 600, fontSize: '0.875rem', cursor: 'pointer' }}
+            >
+              Back to Login
+            </button>
+          </div>
+        )}
+
+        {screenView === 'FORM' && (
+          <>
+            <div style={{ marginBottom: '1.5rem' }}>
+              <h1 style={{ fontSize: '1.4rem', fontWeight: 800, color: '#0f172a', margin: '0 0 0.35rem' }}>
+                Sign In to LifeLink
+              </h1>
+              <p style={{ fontSize: '0.875rem', color: '#64748b', margin: 0 }}>
+                Enter your account credentials to continue.
               </p>
-              <button
-                type="button"
-                className="btn-login-submit"
-                onClick={() => {
-                  setScreenView('FORM');
-                  setAuthMode('LOGIN');
-                  setErrorMsg(null);
+            </div>
+
+            {errorMsg && (
+              <div
+                role="alert"
+                style={{
+                  display: 'flex',
+                  alignItems: 'flex-start',
+                  gap: '0.5rem',
+                  padding: '0.75rem 0.9rem',
+                  borderRadius: '0.5rem',
+                  background: '#fef2f2',
+                  border: '1px solid #fecaca',
+                  color: '#b91c1c',
+                  fontSize: '0.85rem',
+                  marginBottom: '1.25rem',
                 }}
               >
-                Back to Sign In
-              </button>
-            </div>
-          )}
-
-          {/* SCREEN VIEW: HOSPITAL REJECTED */}
-          {screenView === 'REJECTED' && (
-            <div style={{ textAlign: 'center', padding: '1.5rem 0' }}>
-              <div style={{ width: '64px', height: '64px', borderRadius: '50%', background: '#fee2e2', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 1.25rem auto' }}>
-                <XCircle size={36} color="#dc2626" />
+                <AlertTriangle size={16} style={{ flexShrink: 0, marginTop: '0.1rem' }} />
+                <span>{errorMsg}</span>
               </div>
-              <h2 style={{ fontSize: '1.35rem', fontWeight: 800, color: '#0f172a', marginBottom: '0.5rem' }}>
-                Hospital Registration Rejected
-              </h2>
-              <div style={{ background: '#fef2f2', border: '1px solid #fecaca', borderRadius: '6px', padding: '0.85rem 1rem', color: '#991b1b', fontSize: '0.88rem', fontWeight: 600, marginBottom: '1.25rem' }}>
-                {statusReason || 'Your hospital account registration was rejected. Please contact administrator.'}
-              </div>
-              <p style={{ fontSize: '0.85rem', color: '#64748b', lineHeight: 1.5, marginBottom: '1.5rem' }}>
-                Your institutional registration could not be verified according to LifeLink clinical regulatory standards. If you believe this is an error, please reach out to our verification team at <strong>support@lifelink.org</strong>.
-              </p>
-              <button
-                type="button"
-                className="btn-login-submit"
-                onClick={() => {
-                  setScreenView('FORM');
-                  setAuthMode('LOGIN');
-                  setErrorMsg(null);
-                }}
-              >
-                Back to Sign In
-              </button>
-            </div>
-          )}
+            )}
 
-          {/* SCREEN VIEW: STANDARD LOGIN & REGISTRATION FORMS */}
-          {screenView === 'FORM' && (
-            <>
-              {/* Role Selector Tabs */}
-              <div style={{ display: 'flex', background: '#f1f5f9', padding: '4px', borderRadius: '8px', marginBottom: '1.5rem' }}>
-                <button
-                  type="button"
-                  onClick={() => handleRoleTabChange('USER')}
-                  style={{
-                    flex: 1,
-                    padding: '0.5rem 0.25rem',
-                    fontSize: '0.8rem',
-                    fontWeight: 700,
-                    borderRadius: '6px',
-                    border: 'none',
-                    background: activeRole === 'USER' ? '#ffffff' : 'transparent',
-                    color: activeRole === 'USER' ? '#0f172a' : '#64748b',
-                    boxShadow: activeRole === 'USER' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
-                    cursor: 'pointer',
-                  }}
-                >
-                  General User
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleRoleTabChange('HOSPITAL')}
-                  style={{
-                    flex: 1,
-                    padding: '0.5rem 0.25rem',
-                    fontSize: '0.8rem',
-                    fontWeight: 700,
-                    borderRadius: '6px',
-                    border: 'none',
-                    background: activeRole === 'HOSPITAL' ? '#ffffff' : 'transparent',
-                    color: activeRole === 'HOSPITAL' ? '#0f172a' : '#64748b',
-                    boxShadow: activeRole === 'HOSPITAL' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
-                    cursor: 'pointer',
-                  }}
-                >
-                  Hospital Facility
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleRoleTabChange('ADMIN')}
-                  style={{
-                    flex: 1,
-                    padding: '0.5rem 0.25rem',
-                    fontSize: '0.8rem',
-                    fontWeight: 700,
-                    borderRadius: '6px',
-                    border: 'none',
-                    background: activeRole === 'ADMIN' ? '#ffffff' : 'transparent',
-                    color: activeRole === 'ADMIN' ? '#0f172a' : '#64748b',
-                    boxShadow: activeRole === 'ADMIN' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
-                    cursor: 'pointer',
-                  }}
-                >
-                  Platform Admin
-                </button>
+            <form onSubmit={handleSubmit} noValidate>
+              <div style={{ marginBottom: '1rem' }}>
+                <label htmlFor="login-email" style={{ display: 'block', fontSize: '0.825rem', fontWeight: 600, color: '#334155', marginBottom: '0.35rem' }}>
+                  Email Address
+                </label>
+                <div style={{ position: 'relative' }}>
+                  <Mail size={16} style={{ position: 'absolute', left: '0.75rem', top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
+                  <input
+                    id="login-email"
+                    type="email"
+                    autoComplete="email"
+                    required
+                    placeholder="you@example.com"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    style={{
+                      width: '100%',
+                      padding: '0.6rem 0.75rem 0.6rem 2.35rem',
+                      borderRadius: '0.5rem',
+                      border: '1px solid #cbd5e1',
+                      fontSize: '0.875rem',
+                      color: '#0f172a',
+                      boxSizing: 'border-box',
+                    }}
+                  />
+                </div>
               </div>
 
-              {/* Form Heading & Mode Toggle */}
-              <div className="login-form-heading" style={{ marginBottom: '1.25rem' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-                  <h1 className="login-title" style={{ fontSize: '1.35rem' }}>
-                    Sign In to Platform
-                  </h1>
-
-                  {activeRole !== 'ADMIN' && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setAuthMode(authMode === 'LOGIN' ? 'REGISTER' : 'LOGIN');
-                        setErrorMsg(null);
-                      }}
-                      style={{ background: 'none', border: 'none', color: '#2563eb', fontSize: '0.8rem', fontWeight: 600, cursor: 'pointer', textDecoration: 'underline' }}
-                    >
-                      {authMode === 'LOGIN' ? 'Need an account? Register' : 'Existing account? Sign In'}
-                    </button>
-                  )}
-                </div>
-                <p className="login-subtitle" style={{ fontSize: '0.82rem' }}>
-                  {activeRole === 'ADMIN'
-                    ? 'Restricted access for system administrators and compliance reviewers.'
-                    : activeRole === 'HOSPITAL'
-                    ? authMode === 'LOGIN'
-                      ? 'Access clinical blood reserves, requisition matching, and inventory dispatch.'
-                      : 'Register your healthcare institution. Requires administrator approval before activation.'
-                    : authMode === 'LOGIN'
-                    ? 'Sign in to submit patient blood requests and view availability.'
-                    : 'Create your donor/patient account to discover resources.'}
-                </p>
-              </div>
-
-              {/* Error Alert */}
-              {errorMsg && (
-                <div style={{ background: '#fee2e2', border: '1px solid #fca5a5', color: '#991b1b', padding: '0.75rem 1rem', borderRadius: '6px', fontSize: '0.85rem', display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '1.25rem' }}>
-                  <AlertTriangle size={16} style={{ flexShrink: 0 }} />
-                  <span>{errorMsg}</span>
-                </div>
-              )}
-
-              {/* Form Body */}
-              <form onSubmit={handleSubmit} className="login-form">
-                {/* Hospital Registration Specific Fields */}
-                {authMode === 'REGISTER' && activeRole === 'HOSPITAL' && (
-                  <>
-                    <div className="form-group">
-                      <label htmlFor="reg-hospital-name" className="form-label">Hospital / Institution Name</label>
-                      <div className="input-wrapper">
-                        <Building2 size={16} className="input-icon" />
-                        <input
-                          id="reg-hospital-name"
-                          type="text"
-                          className="form-input"
-                          placeholder="e.g. City General Hospital"
-                          value={hospitalName}
-                          onChange={(e) => setHospitalName(e.target.value)}
-                          required
-                        />
-                      </div>
-                    </div>
-
-                    <div className="form-group">
-                      <label htmlFor="reg-contact-person" className="form-label">Authorized Contact Person</label>
-                      <div className="input-wrapper">
-                        <User size={16} className="input-icon" />
-                        <input
-                          id="reg-contact-person"
-                          type="text"
-                          className="form-input"
-                          placeholder="e.g. Dr. Jane Smith"
-                          value={contactPerson}
-                          onChange={(e) => setContactPerson(e.target.value)}
-                          required
-                        />
-                      </div>
-                    </div>
-
-                    <div className="form-group">
-                      <label htmlFor="reg-phone" className="form-label">Contact Phone Number</label>
-                      <div className="input-wrapper">
-                        <Phone size={16} className="input-icon" />
-                        <input
-                          id="reg-phone"
-                          type="tel"
-                          className="form-input"
-                          placeholder="e.g. +1-555-0199"
-                          value={phone}
-                          onChange={(e) => setPhone(e.target.value)}
-                          required
-                        />
-                      </div>
-                    </div>
-
-                    <div className="form-group">
-                      <label htmlFor="reg-address" className="form-label">Physical Facility Address</label>
-                      <div className="input-wrapper">
-                        <MapPin size={16} className="input-icon" />
-                        <input
-                          id="reg-address"
-                          type="text"
-                          className="form-input"
-                          placeholder="e.g. 100 Medical Blvd, Metropolis"
-                          value={address}
-                          onChange={(e) => setAddress(e.target.value)}
-                          required
-                        />
-                      </div>
-                    </div>
-                  </>
-                )}
-
-                {/* Normal User Registration Specific Fields */}
-                {authMode === 'REGISTER' && activeRole === 'USER' && (
-                  <>
-                    <div className="form-group">
-                      <label htmlFor="reg-fullname" className="form-label">Full Name</label>
-                      <div className="input-wrapper">
-                        <User size={16} className="input-icon" />
-                        <input
-                          id="reg-fullname"
-                          type="text"
-                          className="form-input"
-                          placeholder="e.g. Jane Doe"
-                          value={fullName}
-                          onChange={(e) => setFullName(e.target.value)}
-                          required
-                        />
-                      </div>
-                    </div>
-
-                    <div className="form-group">
-                      <label htmlFor="reg-user-phone" className="form-label">Phone Number</label>
-                      <div className="input-wrapper">
-                        <Phone size={16} className="input-icon" />
-                        <input
-                          id="reg-user-phone"
-                          type="tel"
-                          className="form-input"
-                          placeholder="e.g. +1-555-0188"
-                          value={phone}
-                          onChange={(e) => setPhone(e.target.value)}
-                          required
-                        />
-                      </div>
-                    </div>
-                  </>
-                )}
-
-                {/* Shared Email Field */}
-                <div className="form-group">
-                  <label htmlFor="login-email" className="form-label">
-                    Email / User ID
-                  </label>
-                  <div className="input-wrapper">
-                    <Mail size={16} className="input-icon" />
-                    <input
-                      id="login-email"
-                      type="email"
-                      className="form-input"
-                      placeholder="name@hospital.org or email"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      required
-                    />
-                  </div>
-                </div>
-
-                {/* Shared Password Field */}
-                <div className="form-group">
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <label htmlFor="login-password" className="form-label">Password</label>
-                    {authMode === 'LOGIN' && (
-                      <button
-                        type="button"
-                        className="forgot-password-link"
-                        onClick={() => setErrorMsg('For credential recovery, contact system administrator at admin@lifelink.org.')}
-                        style={{ background: 'none', border: 'none', color: '#2563eb', fontSize: '0.78rem', cursor: 'pointer' }}
-                      >
-                        Forgot password?
-                      </button>
-                    )}
-                  </div>
-                  <div className="input-wrapper">
-                    <Lock size={16} className="input-icon" />
-                    <input
-                      id="login-password"
-                      type="password"
-                      className="form-input"
-                      placeholder="••••••••••••"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      required
-                    />
-                  </div>
-                </div>
-
-                {/* Submit Action Button */}
-                <button
-                  type="submit"
-                  className="btn-login-submit"
-                  disabled={isLoading}
-                  style={{ marginTop: '0.75rem' }}
-                >
-                  {isLoading ? (
-                    'Processing...'
-                  ) : authMode === 'LOGIN' ? (
-                    <>
-                      <span>Access Dashboard</span>
-                      <ArrowRight size={16} />
-                    </>
-                  ) : activeRole === 'HOSPITAL' ? (
-                    <>
-                      <span>Submit Hospital Application</span>
-                      <ArrowRight size={16} />
-                    </>
-                  ) : (
-                    <>
-                      <span>Create Account</span>
-                      <ArrowRight size={16} />
-                    </>
-                  )}
-                </button>
-
-                {/* Demo Credentials Helper */}
-                <div className="demo-credentials-box">
-                  <div className="demo-box-header">
-                    <Database size={14} />
-                    <span>Quick Fill Demo Profile</span>
-                  </div>
-                  <p className="demo-box-text">
-                    Populate valid test credentials for the <strong>{activeRole}</strong> role.
-                  </p>
+              <div style={{ marginBottom: '1.35rem' }}>
+                <label htmlFor="login-password" style={{ display: 'block', fontSize: '0.825rem', fontWeight: 600, color: '#334155', marginBottom: '0.35rem' }}>
+                  Password
+                </label>
+                <div style={{ position: 'relative' }}>
+                  <Lock size={16} style={{ position: 'absolute', left: '0.75rem', top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
+                  <input
+                    id="login-password"
+                    type={showPassword ? 'text' : 'password'}
+                    autoComplete="current-password"
+                    required
+                    placeholder="Enter your password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    style={{
+                      width: '100%',
+                      padding: '0.6rem 2.5rem 0.6rem 2.35rem',
+                      borderRadius: '0.5rem',
+                      border: '1px solid #cbd5e1',
+                      fontSize: '0.875rem',
+                      color: '#0f172a',
+                      boxSizing: 'border-box',
+                    }}
+                  />
                   <button
                     type="button"
-                    onClick={handleDemoFill}
-                    className="btn-demo-fill"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    style={{
+                      position: 'absolute',
+                      right: '0.65rem',
+                      top: '50%',
+                      transform: 'translateY(-50%)',
+                      background: 'transparent',
+                      border: 'none',
+                      color: '#64748b',
+                      cursor: 'pointer',
+                      padding: '0.2rem',
+                      display: 'flex',
+                    }}
                   >
-                    Auto-Fill Test Credentials
+                    {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                   </button>
                 </div>
-              </form>
-            </>
-          )}
-
-          <div className="login-footer-notice" style={{ marginTop: '1.5rem' }}>
-            <MedicalNotice />
-          </div>
-        </div>
-
-        {/* Right Side: Informational Healthcare Pane */}
-        <div className="login-visual-pane">
-          <div>
-            <div className="visual-badge">
-              <ShieldCheck size={16} />
-              <span>Verified Medical Network</span>
-            </div>
-
-            <h2 className="visual-hero-title">
-              Precision Availability for Life-Saving Resources
-            </h2>
-            <p className="visual-hero-description">
-              LifeLink bridges blood banks, regional medical centers, and essential pharmacies to
-              monitor stock levels, coordinate urgent transfers, and eliminate life-critical delays.
-            </p>
-
-            <div className="visual-features-list">
-              <div className="visual-feature-item">
-                <div className="feature-icon-pill">
-                  <CheckCircle2 size={18} />
-                </div>
-                <div>
-                  <h3 className="feature-heading">Institutional Verification Protocol</h3>
-                  <p className="feature-desc">
-                    Hospital accounts undergo compliance authorization by platform administrators
-                    prior to reserve requisition capabilities.
-                  </p>
-                </div>
               </div>
 
-              <div className="visual-feature-item">
-                <div className="feature-icon-pill">
-                  <Building2 size={18} />
-                </div>
-                <div>
-                  <h3 className="feature-heading">ABO / Rh Emergency Reserve Allocation</h3>
-                  <p className="feature-desc">
-                    Verified facilities access real-time cold-chain blood reserves and emergency
-                    cross-matching availability.
-                  </p>
-                </div>
-              </div>
+              <button
+                type="submit"
+                disabled={isLoading}
+                style={{
+                  width: '100%',
+                  padding: '0.7rem 1rem',
+                  borderRadius: '0.5rem',
+                  background: '#2563eb',
+                  color: '#ffffff',
+                  border: 'none',
+                  fontWeight: 600,
+                  fontSize: '0.9rem',
+                  cursor: isLoading ? 'not-allowed' : 'pointer',
+                  opacity: isLoading ? 0.75 : 1,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '0.45rem',
+                }}
+              >
+                {isLoading ? 'Signing in...' : (
+                  <>
+                    Sign In <ArrowRight size={16} />
+                  </>
+                )}
+              </button>
+            </form>
 
-              <div className="visual-feature-item">
-                <div className="feature-icon-pill">
-                  <HeartHandshake size={18} />
-                </div>
-                <div>
-                  <h3 className="feature-heading">Strict Role-Based Security Boundary</h3>
-                  <p className="feature-desc">
-                    Cryptographic tokens isolate administrative, clinical hospital, and patient
-                    request privileges across all API endpoints.
-                  </p>
-                </div>
-              </div>
+            <div style={{ marginTop: '1.5rem', paddingTop: '1.25rem', borderTop: '1px solid #e2e8f0', textAlign: 'center', fontSize: '0.875rem', color: '#475569' }}>
+              Don&apos;t have an account?{' '}
+              <Link to="/register" style={{ color: '#2563eb', fontWeight: 600, textDecoration: 'none' }}>
+                Register
+              </Link>
             </div>
-          </div>
-
-          <div className="visual-trust-footer">
-            <div className="trust-indicator">
-              <Database size={15} />
-              <span>PostgreSQL Security</span>
-            </div>
-            <div className="trust-indicator">
-              <ShieldCheck size={15} />
-              <span>HMAC Signed Sessions</span>
-            </div>
-          </div>
-        </div>
+          </>
+        )}
       </div>
     </div>
   );

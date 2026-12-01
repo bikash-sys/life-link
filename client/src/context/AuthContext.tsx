@@ -7,16 +7,20 @@ interface AuthContextType {
   user: UserProfile | null;
   isAuthenticated: boolean;
   login: (email: string, password: string) => Promise<UserProfile>;
-  register: (payload: { fullName: string; email: string; phone: string; password: string }) => Promise<UserProfile>;
+  register: (payload: { fullName: string; email: string; phone: string; city?: string; password: string }) => Promise<UserProfile>;
   registerHospital: (payload: {
     hospitalName: string;
     email: string;
     contactPerson: string;
     phone: string;
     address: string;
+    city?: string;
+    state?: string;
+    postalCode?: string;
     password: string;
   }) => Promise<{ message: string; hospital: AuthUser }>;
   logout: () => void;
+  refreshUser: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -27,8 +31,12 @@ function mapAuthUserToProfile(u: AuthUser): UserProfile {
   return {
     id: u.id,
     name: u.fullName || u.hospitalName || u.email,
+    fullName: u.fullName,
+    phone: u.phone,
     email: u.email,
     role: u.role,
+    status: u.status || 'ACTIVE',
+    facilityId: u.facilityId || null,
     facilityName: u.hospitalName || 'LifeLink Network Center',
     facilityCity: 'Metropolis',
     hospitalName: u.hospitalName || null,
@@ -36,6 +44,7 @@ function mapAuthUserToProfile(u: AuthUser): UserProfile {
     address: u.address || null,
     approvalStatus: u.approvalStatus || null,
     rejectionReason: u.rejectionReason || null,
+    createdAt: u.createdAt,
   };
 }
 
@@ -88,6 +97,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     fullName: string;
     email: string;
     phone: string;
+    city?: string;
     password: string;
   }): Promise<UserProfile> => {
     const res = await apiClient.register(payload);
@@ -103,6 +113,9 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     contactPerson: string;
     phone: string;
     address: string;
+    city?: string;
+    state?: string;
+    postalCode?: string;
     password: string;
   }): Promise<{ message: string; hospital: AuthUser }> => {
     return apiClient.registerHospital(payload);
@@ -114,6 +127,13 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     localStorage.removeItem(AUTH_STORAGE_KEY);
   };
 
+  const refreshUser = async () => {
+    const token = getStoredToken();
+    if (!token) return;
+    const me = await apiClient.getMe();
+    setUser(mapAuthUserToProfile(me));
+  };
+
   return (
     <AuthContext.Provider
       value={{
@@ -123,6 +143,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         register,
         registerHospital,
         logout,
+        refreshUser,
       }}
     >
       {children}

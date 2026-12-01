@@ -79,8 +79,12 @@ export type HospitalApprovalStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
 export interface UserProfile {
   id: string;
   name: string;
+  fullName?: string;
+  phone?: string;
   email: string;
   role: 'USER' | 'HOSPITAL' | 'ADMIN' | 'FACILITY_STAFF' | 'FACILITY_ADMIN' | 'PHARMACIST' | 'VOLUNTEER';
+  status?: 'ACTIVE' | 'SUSPENDED';
+  facilityId?: string | null;
   facilityName?: string;
   facilityCity?: string;
   hospitalName?: string | null;
@@ -88,6 +92,7 @@ export interface UserProfile {
   address?: string | null;
   approvalStatus?: HospitalApprovalStatus | null;
   rejectionReason?: string | null;
+  createdAt?: string;
 }
 
 export interface HospitalApplication {

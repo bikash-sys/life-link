@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { X, AlertCircle, ShieldAlert, Check } from 'lucide-react';
+import { X, AlertCircle, Check } from 'lucide-react';
 import { BloodGroup, BloodBatchItem, InventoryHealthStatus } from '../../types';
-import { STANDARD_BLOOD_COMPONENTS, BLOOD_GROUP_THRESHOLDS } from '../../mock/mockData';
+import { STANDARD_BLOOD_COMPONENTS, BLOOD_GROUP_THRESHOLDS } from '../../constants/blood';
 
 interface AddBloodBatchModalProps {
   isOpen: boolean;
@@ -150,15 +150,6 @@ export const AddBloodBatchModal: React.FC<AddBloodBatchModalProps> = ({
           >
             <X size={20} />
           </button>
-        </div>
-
-        {/* Prototype Notice Banner */}
-        <div className="prototype-notice-box" role="status">
-          <ShieldAlert size={16} className="notice-icon" />
-          <div className="notice-text">
-            <strong>Frontend Prototype Mode:</strong> Newly added batches update local session
-            memory for demonstration. Real PostgreSQL batch persistence activates in Stage 6.
-          </div>
         </div>
 
         {/* Form Body */}

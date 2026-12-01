@@ -1,8 +1,6 @@
-import React, { useState, useMemo } from 'react';
-import { Link } from 'react-router-dom';
-import { Plus, ChevronRight, CheckCircle2 } from 'lucide-react';
-import { Sidebar } from '../components/layout/Sidebar';
-import { Header } from '../components/layout/Header';
+import React, { useState, useMemo, useEffect } from 'react';
+import { Plus, CheckCircle2, RefreshCw } from 'lucide-react';
+import { AppNavbar } from '../components/common/AppNavbar';
 import { BloodOverviewStrip } from '../components/blood/BloodOverviewStrip';
 import { BloodFilters } from '../components/blood/BloodFilters';
 import { BloodBatchTable } from '../components/blood/BloodBatchTable';
@@ -10,11 +8,61 @@ import { AddBloodBatchModal } from '../components/blood/AddBloodBatchModal';
 import { BatchDetailModal } from '../components/blood/BatchDetailModal';
 import { MedicalNotice } from '../components/common/MedicalNotice';
 import { BloodGroup, InventoryHealthStatus, BloodBatchItem } from '../types';
-import { MOCK_BLOOD_BATCHES } from '../mock/mockData';
+import { apiClient } from '../api/client';
+import { useAuth } from '../context/AuthContext';
 
 export const BloodInventoryPage: React.FC = () => {
-  const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [batches, setBatches] = useState<BloodBatchItem[]>(MOCK_BLOOD_BATCHES);
+  const { user } = useAuth();
+  const [batches, setBatches] = useState<BloodBatchItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  const loadBatches = async () => {
+    setLoading(true);
+    setLoadError(null);
+    try {
+      const apiBatches = await apiClient.listBloodInventory({
+        facilityId: user?.role === 'HOSPITAL' && user.facilityId ? user.facilityId : undefined,
+      });
+      const mapped: BloodBatchItem[] = apiBatches.map((b: any) => {
+        const health: InventoryHealthStatus =
+          b.availableUnits === 0
+            ? 'Critical'
+            : b.availableUnits < 5
+            ? 'Low'
+            : 'Healthy';
+        return {
+          id: b.id,
+          batchNumber: b.batchNumber,
+          bloodGroup: b.bloodGroup as BloodGroup,
+          componentId: b.componentId,
+          componentCode: b.component?.code || 'PRBC',
+          componentName: b.component?.name || 'Blood Component',
+          facilityId: b.facilityId,
+          facilityName: b.facility?.name || 'Facility',
+          facilityCity: b.facility?.city || '',
+          collectionDate: b.collectionDate || b.expiryDate,
+          expiryDate: b.expiryDate,
+          totalUnits: b.totalUnits,
+          reservedUnits: b.reservedUnits,
+          availableUnits: b.availableUnits,
+          status: (b.status as any) || 'AVAILABLE',
+          healthStatus: health,
+          storageLocation: 'Verified Cold Storage',
+          lastUpdated: b.updatedAt || b.createdAt || new Date().toISOString(),
+        };
+      });
+      setBatches(mapped);
+    } catch (err: any) {
+      setLoadError(err.message || 'Failed to load blood inventory');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void loadBatches();
+  }, []);
 
   // Filter & Search State
   const [selectedGroup, setSelectedGroup] = useState<BloodGroup | 'ALL'>('ALL');
@@ -91,61 +139,58 @@ export const BloodInventoryPage: React.FC = () => {
   }, [batches, selectedGroup, selectedStatus, selectedComponent, searchQuery]);
 
   return (
-    <div className="dashboard-layout">
-      {/* Sidebar Navigation */}
-      <Sidebar
-        isOpen={sidebarOpen}
-        onClose={() => setSidebarOpen(false)}
-        activeNav="blood-inventory"
-      />
+    <div style={{ minHeight: '100vh', background: '#f8fafc' }}>
+      <AppNavbar />
 
-      {/* Main Content Area */}
-      <div className="dashboard-main-wrapper">
-        <Header
-          onToggleSidebar={() => setSidebarOpen(!sidebarOpen)}
-          title="Blood Inventory"
-          subtitle="Manage blood component availability, collection batches and expiry information."
-        />
+      <main style={{ maxWidth: '1200px', margin: '2rem auto', padding: '0 1.5rem' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem', flexWrap: 'wrap', gap: '1rem' }}>
+          <div>
+            <h1 style={{ fontSize: '1.75rem', fontWeight: 800, color: '#0f172a', margin: 0 }}>
+              Blood Inventory
+            </h1>
+            <p style={{ color: '#64748b', fontSize: '0.9rem', margin: '0.25rem 0 0' }}>
+              Live blood component batches, reservations, and expiry monitoring.
+            </p>
+          </div>
 
-        <main className="dashboard-content-area blood-page-content">
-          {/* Breadcrumb Navigation & Top Action Row */}
-          <div className="page-header-row">
-            <nav className="breadcrumb-nav" aria-label="Breadcrumb">
-              <ol className="breadcrumb-list">
-                <li className="breadcrumb-item">
-                  <Link to="/dashboard" className="breadcrumb-link">
-                    Dashboard
-                  </Link>
-                </li>
-                <li className="breadcrumb-separator" aria-hidden="true">
-                  <ChevronRight size={14} />
-                </li>
-                <li className="breadcrumb-item breadcrumb-current" aria-current="page">
-                  Blood Inventory
-                </li>
-              </ol>
-            </nav>
-
-            {/* + Add Blood Unit Action Button */}
+          <div style={{ display: 'flex', gap: '0.6rem' }}>
             <button
               type="button"
-              className="btn-primary-action"
+              onClick={() => void loadBatches()}
+              style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', padding: '0.5rem 0.85rem', borderRadius: '0.375rem', border: '1px solid #cbd5e1', background: '#ffffff', fontWeight: 600, fontSize: '0.85rem', cursor: 'pointer', color: '#475569' }}
+            >
+              <RefreshCw size={15} /> Refresh
+            </button>
+            <button
+              type="button"
               onClick={() => setIsAddModalOpen(true)}
               id="btn-add-blood-unit"
+              style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', padding: '0.5rem 0.95rem', borderRadius: '0.375rem', background: '#2563eb', color: '#ffffff', border: 'none', fontWeight: 600, fontSize: '0.85rem', cursor: 'pointer' }}
             >
               <Plus size={16} />
               <span>Add Blood Unit</span>
             </button>
           </div>
+        </div>
 
-          {/* Clinical Session Feedback Banner */}
-          {sessionNotification && (
-            <div className="session-alert-banner" role="status">
-              <div className="session-alert-content">
-                <CheckCircle2 size={16} className="text-green" />
-                <span>{sessionNotification}</span>
-                <span className="session-prototype-tag">In-Memory Session</span>
-              </div>
+        {loadError && (
+          <div style={{ padding: '1rem', borderRadius: '0.5rem', background: '#fef2f2', border: '1px solid #fecaca', color: '#dc2626', marginBottom: '1rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <span>{loadError}</span>
+            <button onClick={() => void loadBatches()} style={{ background: '#dc2626', color: '#fff', border: 'none', padding: '0.35rem 0.75rem', borderRadius: '0.25rem', cursor: 'pointer', fontSize: '0.8rem' }}>Retry</button>
+          </div>
+        )}
+
+        {loading && (
+          <div style={{ padding: '2rem', textAlign: 'center', color: '#64748b' }}>Loading blood inventory from database...</div>
+        )}
+
+        {/* Clinical Session Feedback Banner */}
+        {sessionNotification && (
+          <div className="session-alert-banner" role="status">
+            <div className="session-alert-content">
+              <CheckCircle2 size={16} className="text-green" />
+              <span>{sessionNotification}</span>
+            </div>
               <button
                 type="button"
                 className="banner-close-btn"
@@ -200,8 +245,7 @@ export const BloodInventoryPage: React.FC = () => {
               onResetFilters={handleResetFilters}
             />
           </section>
-        </main>
-      </div>
+      </main>
 
       {/* Add Blood Unit Modal */}
       <AddBloodBatchModal

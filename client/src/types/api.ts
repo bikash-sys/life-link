@@ -8,12 +8,14 @@ export interface AuthUser {
   fullName: string;
   phone: string;
   role: UserRole;
+  status?: 'ACTIVE' | 'SUSPENDED';
   facilityId?: string | null;
   hospitalName?: string | null;
   contactPerson?: string | null;
   address?: string | null;
   approvalStatus?: HospitalApprovalStatus | null;
   rejectionReason?: string | null;
+  createdAt?: string;
 }
 
 export interface HospitalApplication {
@@ -22,6 +24,7 @@ export interface HospitalApplication {
   fullName: string;
   phone: string;
   role: UserRole;
+  status?: 'ACTIVE' | 'SUSPENDED';
   facilityId?: string | null;
   hospitalName?: string | null;
   contactPerson?: string | null;
@@ -38,6 +41,12 @@ export interface AdminStats {
   pendingHospitals: number;
   approvedHospitals: number;
   rejectedHospitals: number;
+  totalRequests?: number;
+  pendingRequests?: number;
+  urgentRequests?: number;
+  completedRequests?: number;
+  bloodRequests?: number;
+  medicineRequests?: number;
 }
 
 export type BloodGroup = 'A+' | 'A-' | 'B+' | 'B-' | 'AB+' | 'AB-' | 'O+' | 'O-';

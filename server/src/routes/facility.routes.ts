@@ -19,6 +19,7 @@ import {
   authenticate,
   requireAuth,
   requireRoles,
+  blockUserFromInventory,
 } from '../middleware/auth.middleware.js';
 
 const router = Router();
@@ -27,9 +28,9 @@ const router = Router();
 router.get('/', listFacilitiesHandler);
 router.get('/:id', getFacilityByIdHandler);
 
-// Facility-specific inventory discovery endpoints
-router.get('/:facilityId/blood-inventory', listFacilityBloodInventoryHandler);
-router.get('/:facilityId/medicine-inventory', listFacilityMedicineInventoryHandler);
+// Facility-specific inventory discovery endpoints (blocks USER & unapproved HOSPITAL)
+router.get('/:facilityId/blood-inventory', authenticate, blockUserFromInventory, listFacilityBloodInventoryHandler);
+router.get('/:facilityId/medicine-inventory', authenticate, blockUserFromInventory, listFacilityMedicineInventoryHandler);
 
 // Facility-specific request & transaction management (Facility Staff & Admin)
 router.get('/:facilityId/requests', authenticate, requireAuth, listFacilityRequestsHandler);

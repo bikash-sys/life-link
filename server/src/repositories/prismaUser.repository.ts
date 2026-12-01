@@ -1,4 +1,4 @@
-import { IUserRepository, UserRecord, HospitalApprovalStatus, UserStats } from '../types/user.types.js';
+import { IUserRepository, UserRecord, HospitalApprovalStatus, UserStats, UserFilterOptions, AccountStatus } from '../types/user.types.js';
 import { getPrismaClient } from '../db/prisma.js';
 
 export class PrismaUserRepository implements IUserRepository {
@@ -14,6 +14,7 @@ export class PrismaUserRepository implements IUserRepository {
       fullName: user.fullName,
       phone: user.phone,
       role: user.role,
+      status: (user.status as AccountStatus) || 'ACTIVE',
       facilityId: user.facilityId,
       hospitalName: user.hospitalName,
       contactPerson: user.contactPerson,
@@ -58,6 +59,7 @@ export class PrismaUserRepository implements IUserRepository {
         address: userData.address || null,
         approvalStatus: userData.approvalStatus || (userData.role === 'HOSPITAL' ? 'PENDING' : 'APPROVED'),
         rejectionReason: userData.rejectionReason || null,
+        status: userData.status || 'ACTIVE',
       },
     });
     return this.mapUser(user);
@@ -74,6 +76,66 @@ export class PrismaUserRepository implements IUserRepository {
     return this.mapUser(user);
   }
 
+  public async delete(id: string): Promise<boolean> {
+    try {
+      await this.prisma.user.delete({ where: { id } });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  public async findUsers(filter?: UserFilterOptions): Promise<{ data: UserRecord[]; total: number }> {
+    const where: any = {};
+    if (filter?.role) {
+      where.role = filter.role;
+    }
+    if (filter?.status) {
+      where.status = filter.status;
+    }
+    if (filter?.approvalStatus) {
+      where.approvalStatus = filter.approvalStatus;
+    }
+    if (filter?.createdFrom || filter?.createdTo) {
+      where.createdAt = {};
+      if (filter.createdFrom) {
+        where.createdAt.gte = new Date(filter.createdFrom);
+      }
+      if (filter.createdTo) {
+        const end = new Date(filter.createdTo);
+        end.setHours(23, 59, 59, 999);
+        where.createdAt.lte = end;
+      }
+    }
+    if (filter?.search && filter.search.trim()) {
+      const term = filter.search.trim();
+      where.OR = [
+        { fullName: { contains: term, mode: 'insensitive' } },
+        { email: { contains: term, mode: 'insensitive' } },
+        { phone: { contains: term, mode: 'insensitive' } },
+        { hospitalName: { contains: term, mode: 'insensitive' } },
+      ];
+      if (/^[0-9a-f-]{36}$/i.test(term)) {
+        where.OR.push({ id: term });
+      }
+    }
+
+    const [users, total] = await Promise.all([
+      this.prisma.user.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+        skip: filter?.offset ?? 0,
+        take: filter?.limit ?? 50,
+      }),
+      this.prisma.user.count({ where }),
+    ]);
+
+    return {
+      data: users.map((u) => this.mapUser(u)),
+      total,
+    };
+  }
+
   public async findHospitals(status?: HospitalApprovalStatus): Promise<UserRecord[]> {
     const users = await this.prisma.user.findMany({
       where: {
@@ -87,12 +149,30 @@ export class PrismaUserRepository implements IUserRepository {
   }
 
   public async getStats(): Promise<UserStats> {
-    const [totalUsers, totalHospitals, pendingHospitals, approvedHospitals, rejectedHospitals] = await Promise.all([
+    const [
+      totalUsers,
+      totalHospitals,
+      pendingHospitals,
+      approvedHospitals,
+      rejectedHospitals,
+      totalRequests,
+      pendingRequests,
+      urgentRequests,
+      completedRequests,
+      bloodRequests,
+      medicineRequests,
+    ] = await Promise.all([
       this.prisma.user.count({ where: { role: 'USER' } }),
       this.prisma.user.count({ where: { role: 'HOSPITAL' } }),
       this.prisma.user.count({ where: { role: 'HOSPITAL', approvalStatus: 'PENDING' } }),
       this.prisma.user.count({ where: { role: 'HOSPITAL', approvalStatus: 'APPROVED' } }),
       this.prisma.user.count({ where: { role: 'HOSPITAL', approvalStatus: 'REJECTED' } }),
+      this.prisma.request.count(),
+      this.prisma.request.count({ where: { status: 'PENDING' } }),
+      this.prisma.request.count({ where: { urgency: { in: ['URGENT', 'CRITICAL'] } } }),
+      this.prisma.request.count({ where: { status: 'FULFILLED' } }),
+      this.prisma.request.count({ where: { requestType: 'BLOOD' } }),
+      this.prisma.request.count({ where: { requestType: 'MEDICINE' } }),
     ]);
 
     return {
@@ -101,6 +181,12 @@ export class PrismaUserRepository implements IUserRepository {
       pendingHospitals,
       approvedHospitals,
       rejectedHospitals,
+      totalRequests,
+      pendingRequests,
+      urgentRequests,
+      completedRequests,
+      bloodRequests,
+      medicineRequests,
     };
   }
 

@@ -1,111 +1,101 @@
-import React, { useState } from 'react';
-import { Sidebar } from '../components/layout/Sidebar';
-import { Header } from '../components/layout/Header';
-import { StatCard } from '../components/dashboard/StatCard';
-import { BloodInventory } from '../components/dashboard/BloodInventory';
-import { MedicineInventory } from '../components/dashboard/MedicineInventory';
-import { RecentActivity } from '../components/dashboard/RecentActivity';
+import React, { useState, useEffect } from 'react';
+import { AppNavbar } from '../components/common/AppNavbar';
 import { MedicalNotice } from '../components/common/MedicalNotice';
-import {
-  MOCK_DASHBOARD_STATS,
-  MOCK_BLOOD_INVENTORY,
-  MOCK_MEDICINE_INVENTORY,
-  MOCK_RECENT_ACTIVITY,
-} from '../mock/mockData';
+import { apiClient } from '../api/client';
+import { Facility, BloodInventoryBatch, MedicineInventoryBatch } from '../types/api';
+import { Droplet, Pill, Building2 } from 'lucide-react';
 
 export const DashboardPage: React.FC = () => {
-  const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [activeNav, setActiveNav] = useState('dashboard');
-  const [navNotification, setNavNotification] = useState<string | null>(null);
+  const [facilities, setFacilities] = useState<Facility[]>([]);
+  const [selectedFacilityId, setSelectedFacilityId] = useState<string>('');
+  const [bloodBatches, setBloodBatches] = useState<BloodInventoryBatch[]>([]);
+  const [medicineBatches, setMedicineBatches] = useState<MedicineInventoryBatch[]>([]);
+  const [loading, setLoading] = useState(true);
 
-  const handleNavSelect = (navId: string) => {
-    setActiveNav(navId);
+  useEffect(() => {
+    apiClient
+      .listFacilities()
+      .then((data) => {
+        setFacilities(data);
+        if (data.length > 0) {
+          setSelectedFacilityId(data[0].id);
+        }
+      })
+      .catch(() => {})
+      .finally(() => setLoading(false));
+  }, []);
 
-    if (navId === 'dashboard') {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-      setNavNotification(null);
-    } else if (navId === 'blood-inventory') {
-      const element = document.getElementById('blood-inventory-title');
-      element?.scrollIntoView({ behavior: 'smooth' });
-      setNavNotification('Viewing Blood Inventory Preview. Full inventory management coming in next stage.');
-    } else if (navId === 'medicine-inventory') {
-      const element = document.getElementById('medicine-inventory-title');
-      element?.scrollIntoView({ behavior: 'smooth' });
-      setNavNotification('Viewing Medicine Inventory Preview. Full catalog management coming in next stage.');
-    } else if (navId === 'activity-logs') {
-      const element = document.getElementById('recent-activity-title');
-      element?.scrollIntoView({ behavior: 'smooth' });
-      setNavNotification('Viewing Audit Stream Preview. Full activity logs coming in next stage.');
-    } else {
-      setNavNotification(
-        `Navigation to "${navId.replace('-', ' ').toUpperCase()}" registered. Detailed module will be activated in upcoming development phases.`,
-      );
-    }
-  };
+  useEffect(() => {
+    if (!selectedFacilityId) return;
+    Promise.all([
+      apiClient.listFacilityBloodInventory(selectedFacilityId).catch(() => []),
+      apiClient.listFacilityMedicineInventory(selectedFacilityId).catch(() => []),
+    ]).then(([blood, meds]) => {
+      setBloodBatches(blood);
+      setMedicineBatches(meds);
+    });
+  }, [selectedFacilityId]);
+
+  const totalBloodUnits = bloodBatches.reduce((sum, b) => sum + b.availableUnits, 0);
 
   return (
-    <div className="dashboard-layout">
-      {/* Sidebar Navigation */}
-      <Sidebar
-        isOpen={sidebarOpen}
-        onClose={() => setSidebarOpen(false)}
-        activeNav={activeNav}
-        onSelectNav={handleNavSelect}
-      />
+    <div style={{ minHeight: '100vh', background: '#f8fafc' }}>
+      <AppNavbar />
+      <main style={{ maxWidth: '1100px', margin: '2rem auto', padding: '0 1.5rem' }}>
+        <MedicalNotice />
 
-      {/* Main Content Area */}
-      <div className="dashboard-main-wrapper">
-        <Header
-          onToggleSidebar={() => setSidebarOpen(!sidebarOpen)}
-          title="Dashboard"
-          subtitle="Overview of blood and essential medicine availability."
-        />
-
-        <main className="dashboard-content-area">
-          {/* Medical Legal and Clinical Notice */}
-          <div className="notice-container">
-            <MedicalNotice />
+        <div style={{ margin: '1.5rem 0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
+          <div>
+            <h1 style={{ fontSize: '1.75rem', fontWeight: 800, color: '#0f172a', margin: 0 }}>Facility Network Overview</h1>
+            <p style={{ color: '#64748b', fontSize: '0.9rem', margin: '0.25rem 0 0' }}>
+              Live blood and essential medicine availability across connected healthcare facilities.
+            </p>
           </div>
-
-          {/* Navigation Feedback Toast / Banner */}
-          {navNotification && (
-            <div className="nav-info-banner" role="status">
-              <span>{navNotification}</span>
-              <button
-                type="button"
-                className="banner-close-btn"
-                onClick={() => setNavNotification(null)}
-                aria-label="Dismiss notification"
-              >
-                ✕
-              </button>
-            </div>
+          {facilities.length > 0 && (
+            <select
+              value={selectedFacilityId}
+              onChange={(e) => setSelectedFacilityId(e.target.value)}
+              style={{ padding: '0.5rem 0.75rem', borderRadius: '0.375rem', border: '1px solid #cbd5e1', background: '#fff' }}
+            >
+              {facilities.map((f) => (
+                <option key={f.id} value={f.id}>{f.name} ({f.city})</option>
+              ))}
+            </select>
           )}
+        </div>
 
-          {/* 4 Summary Metric Cards */}
-          <section className="stats-grid-container" aria-label="Key Inventory Metrics">
-            {MOCK_DASHBOARD_STATS.map((stat) => (
-              <StatCard key={stat.id} stat={stat} />
-            ))}
-          </section>
-
-          {/* Blood Inventory Section */}
-          <div className="dashboard-grid-row">
-            <BloodInventory items={MOCK_BLOOD_INVENTORY} />
+        {loading ? (
+          <div style={{ padding: '3rem', textAlign: 'center', color: '#64748b' }}>Loading network overview...</div>
+        ) : facilities.length === 0 ? (
+          <div style={{ padding: '3rem', textAlign: 'center', background: '#fff', borderRadius: '0.5rem', border: '1px solid #e2e8f0', color: '#64748b' }}>
+            No facilities found in the database.
           </div>
-
-          {/* Two-Column Responsive Section: Medicine Inventory & Recent Activity */}
-          <div className="dashboard-split-grid">
-            <div className="split-grid-primary">
-              <MedicineInventory medicines={MOCK_MEDICINE_INVENTORY} />
+        ) : (
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1rem' }}>
+            <div style={{ background: '#fff', padding: '1.25rem', borderRadius: '0.5rem', border: '1px solid #e2e8f0' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', color: '#64748b', fontSize: '0.8rem', fontWeight: 600 }}>
+                <span>CONNECTED FACILITIES</span>
+                <Building2 size={18} color="#0284c7" />
+              </div>
+              <div style={{ fontSize: '1.75rem', fontWeight: 800, marginTop: '0.5rem' }}>{facilities.length}</div>
             </div>
-            <div className="split-grid-secondary">
-              <RecentActivity activities={MOCK_RECENT_ACTIVITY} />
+            <div style={{ background: '#fff', padding: '1.25rem', borderRadius: '0.5rem', border: '1px solid #e2e8f0' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', color: '#64748b', fontSize: '0.8rem', fontWeight: 600 }}>
+                <span>AVAILABLE BLOOD UNITS</span>
+                <Droplet size={18} color="#ef4444" />
+              </div>
+              <div style={{ fontSize: '1.75rem', fontWeight: 800, marginTop: '0.5rem' }}>{totalBloodUnits}</div>
+            </div>
+            <div style={{ background: '#fff', padding: '1.25rem', borderRadius: '0.5rem', border: '1px solid #e2e8f0' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', color: '#64748b', fontSize: '0.8rem', fontWeight: 600 }}>
+                <span>MEDICINE BATCHES</span>
+                <Pill size={18} color="#3b82f6" />
+              </div>
+              <div style={{ fontSize: '1.75rem', fontWeight: 800, marginTop: '0.5rem' }}>{medicineBatches.length}</div>
             </div>
           </div>
-        </main>
-      </div>
+        )}
+      </main>
     </div>
   );
 };
-

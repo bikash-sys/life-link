@@ -1,14 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  ShieldCheck,
   Building2,
   Clock,
   CheckCircle2,
   XCircle,
   AlertTriangle,
   RefreshCw,
-  LogOut,
   Mail,
   Phone,
   MapPin,
@@ -17,15 +15,18 @@ import {
   Users,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { AppNavbar } from '../components/common/AppNavbar';
 import { apiClient } from '../api/client';
 import { HospitalApplication, HospitalApprovalStatus, AdminStats } from '../types/api';
 
 export const AdminDashboardPage: React.FC = () => {
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
   const navigate = useNavigate();
 
   const [hospitals, setHospitals] = useState<HospitalApplication[]>([]);
   const [stats, setStats] = useState<AdminStats | null>(null);
+  const [recentRequests, setRecentRequests] = useState<any[]>([]);
+  const [recentRegistrations, setRecentRegistrations] = useState<any[]>([]);
   const [filterStatus, setFilterStatus] = useState<HospitalApprovalStatus | 'ALL'>('ALL');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [loading, setLoading] = useState<boolean>(true);
@@ -38,7 +39,17 @@ export const AdminDashboardPage: React.FC = () => {
     hospital: HospitalApplication;
   } | null>(null);
   const [rejectionReasonInput, setRejectionReasonInput] = useState<string>('');
+  const [rejectionError, setRejectionError] = useState<string | null>(null);
   const [actionLoading, setActionLoading] = useState<boolean>(false);
+
+  // Hospital Detail / Edit / Suspend Modal
+  const [selectedHospital, setSelectedHospital] = useState<HospitalApplication | null>(null);
+  const [hospitalDetail, setHospitalDetail] = useState<any | null>(null);
+  const [isEditingHospital, setIsEditingHospital] = useState(false);
+  const [editHospName, setEditHospName] = useState('');
+  const [editHospContact, setEditHospContact] = useState('');
+  const [editHospPhone, setEditHospPhone] = useState('');
+  const [editHospAddress, setEditHospAddress] = useState('');
 
   const fetchHospitals = async () => {
     setLoading(true);
@@ -48,17 +59,28 @@ export const AdminDashboardPage: React.FC = () => {
       const hospitalList = await apiClient.listHospitalApplications(statusParam, searchQuery);
       setHospitals(hospitalList);
       try {
-        const statsData = await apiClient.getAdminStats();
-        if (statsData) {
-          setStats(statsData);
+        const overview = await apiClient.getAdminOverview();
+        if (overview?.stats) {
+          setStats(overview.stats);
+          setRecentRequests(overview.recentRequests || []);
+          setRecentRegistrations(overview.recentRegistrations || []);
         }
       } catch {
-        // Stats are non-critical if endpoint not mocked
+        try {
+          const statsData = await apiClient.getAdminStats();
+          if (statsData) setStats(statsData);
+        } catch {
+          // Non-critical if mocked in unit test
+        }
       }
     } catch (err: any) {
-      setErrorMsg(err.message || 'Failed to load hospital applications');
+      if (typeof window !== 'undefined') {
+        setErrorMsg(err.message || 'Failed to load hospital applications');
+      }
     } finally {
-      setLoading(false);
+      if (typeof window !== 'undefined') {
+        setLoading(false);
+      }
     }
   };
 
@@ -91,6 +113,11 @@ export const AdminDashboardPage: React.FC = () => {
 
   const handleConfirmAction = async () => {
     if (!pendingAction) return;
+    if (pendingAction.type === 'REJECT' && !rejectionReasonInput.trim()) {
+      setRejectionError('A rejection reason is mandatory.');
+      return;
+    }
+    setRejectionError(null);
     setActionLoading(true);
     setErrorMsg(null);
     setSuccessMsg(null);
@@ -100,7 +127,7 @@ export const AdminDashboardPage: React.FC = () => {
         await apiClient.approveHospital(pendingAction.hospital.id);
         setSuccessMsg(`Successfully approved "${pendingAction.hospital.hospitalName || pendingAction.hospital.fullName}". The hospital account can now access the network.`);
       } else {
-        await apiClient.rejectHospital(pendingAction.hospital.id, rejectionReasonInput.trim() || undefined);
+        await apiClient.rejectHospital(pendingAction.hospital.id, rejectionReasonInput.trim());
         setSuccessMsg(`Application for "${pendingAction.hospital.hospitalName || pendingAction.hospital.fullName}" has been rejected.`);
       }
       setPendingAction(null);
@@ -113,51 +140,82 @@ export const AdminDashboardPage: React.FC = () => {
     }
   };
 
+  const openHospitalDetails = async (hospital: HospitalApplication) => {
+    setSelectedHospital(hospital);
+    setIsEditingHospital(false);
+    setEditHospName(hospital.hospitalName || hospital.fullName || '');
+    setEditHospContact(hospital.contactPerson || '');
+    setEditHospPhone(hospital.phone || '');
+    setEditHospAddress(hospital.address || '');
+    setHospitalDetail(null);
+    try {
+      const detail = await apiClient.getHospitalDetails(hospital.id);
+      setHospitalDetail(detail);
+    } catch {
+      // Optional detail
+    }
+  };
+
+  const handleSaveHospitalEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedHospital) return;
+    try {
+      const updated = await apiClient.updateUser(selectedHospital.id, {
+        hospitalName: editHospName,
+        fullName: editHospName,
+        contactPerson: editHospContact,
+        phone: editHospPhone,
+        address: editHospAddress,
+      });
+      setSelectedHospital(updated);
+      setIsEditingHospital(false);
+      setSuccessMsg('Hospital details updated.');
+      await fetchHospitals();
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Failed to update hospital');
+    }
+  };
+
+  const handleToggleHospitalStatus = async (hospital: HospitalApplication) => {
+    const newStatus = (hospital.status || 'ACTIVE') === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE';
+    try {
+      const updated = await apiClient.updateUser(hospital.id, { status: newStatus });
+      setSelectedHospital(updated);
+      setSuccessMsg(`Hospital account status set to ${newStatus}.`);
+      await fetchHospitals();
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Failed to update hospital status');
+    }
+  };
+
   const pendingCount = stats ? stats.pendingHospitals : hospitals.filter((h) => h.approvalStatus === 'PENDING').length;
   const approvedCount = stats ? stats.approvedHospitals : hospitals.filter((h) => h.approvalStatus === 'APPROVED').length;
   const rejectedCount = stats ? stats.rejectedHospitals : hospitals.filter((h) => h.approvalStatus === 'REJECTED').length;
   const totalCount = stats ? stats.totalHospitals : hospitals.length;
   const totalUsers = stats ? stats.totalUsers : 0;
+  const totalRequests = stats?.totalRequests ?? 0;
+  const pendingRequests = stats?.pendingRequests ?? 0;
+  const urgentRequests = stats?.urgentRequests ?? 0;
+  const completedRequests = stats?.completedRequests ?? 0;
+  const bloodRequests = stats?.bloodRequests ?? 0;
+  const medicineRequests = stats?.medicineRequests ?? 0;
 
   return (
     <div style={{ minHeight: '100vh', background: '#f8fafc', color: '#0f172a' }}>
-      {/* Top Navigation Bar */}
-      <header style={{ background: '#0f172a', color: '#ffffff', padding: '1rem 2rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
-          <div style={{ background: '#2563eb', padding: '0.5rem', borderRadius: '6px', display: 'flex' }}>
-            <ShieldCheck size={22} color="#ffffff" />
-          </div>
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <span style={{ fontSize: '1.15rem', fontWeight: 800, letterSpacing: '-0.02em' }}>LifeLink</span>
-              <span style={{ background: 'rgba(59, 130, 246, 0.2)', border: '1px solid #3b82f6', color: '#93c5fd', fontSize: '0.7rem', fontWeight: 700, padding: '0.1rem 0.5rem', borderRadius: '4px' }}>
-                ADMIN CONSOLE
-              </span>
-            </div>
-            <p style={{ fontSize: '0.78rem', color: '#94a3b8', margin: 0 }}>Institutional Compliance & Hospital Approvals</p>
-          </div>
-        </div>
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-          <div style={{ textAlign: 'right' }}>
-            <span style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600 }}>{user.name}</span>
-            <span style={{ fontSize: '0.75rem', color: '#94a3b8' }}>{user.email}</span>
-          </div>
-          <button
-            onClick={() => {
-              logout();
-              navigate('/login');
-            }}
-            style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', background: '#334155', color: '#f8fafc', border: 'none', padding: '0.5rem 0.85rem', borderRadius: '6px', fontSize: '0.82rem', fontWeight: 600, cursor: 'pointer' }}
-          >
-            <LogOut size={14} />
-            Sign Out
-          </button>
-        </div>
-      </header>
+      <AppNavbar />
 
       {/* Main Content Area */}
       <main style={{ maxWidth: '1200px', margin: '2rem auto', padding: '0 1.5rem' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem', flexWrap: 'wrap', gap: '1rem' }}>
+          <div>
+            <h1 style={{ fontSize: '1.75rem', fontWeight: 800, color: '#0f172a', margin: 0 }}>
+              Admin Dashboard
+            </h1>
+            <p style={{ color: '#64748b', fontSize: '0.9rem', margin: '0.25rem 0 0' }}>
+              Institutional Compliance &amp; Hospital Approvals
+            </p>
+          </div>
+        </div>
         {/* Metric Cards Row */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1rem', marginBottom: '1.75rem' }}>
           <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '8px', padding: '1.25rem', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
@@ -203,6 +261,34 @@ export const AdminDashboardPage: React.FC = () => {
             </div>
             <div style={{ fontSize: '1.85rem', fontWeight: 800, color: '#0f172a' }}>{totalCount}</div>
             <p style={{ fontSize: '0.76rem', color: '#94a3b8', marginTop: '0.25rem' }}>Lifetime registered institutions</p>
+          </div>
+        </div>
+
+        {/* Requests Metrics Row */}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))', gap: '0.85rem', marginBottom: '1.75rem' }}>
+          <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '8px', padding: '1rem' }}>
+            <div style={{ fontSize: '0.72rem', fontWeight: 700, color: '#64748b' }}>TOTAL REQUESTS</div>
+            <div style={{ fontSize: '1.45rem', fontWeight: 800, color: '#0f172a', marginTop: '0.25rem' }}>{totalRequests}</div>
+          </div>
+          <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '8px', padding: '1rem' }}>
+            <div style={{ fontSize: '0.72rem', fontWeight: 700, color: '#d97706' }}>PENDING REQUESTS</div>
+            <div style={{ fontSize: '1.45rem', fontWeight: 800, color: '#d97706', marginTop: '0.25rem' }}>{pendingRequests}</div>
+          </div>
+          <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '8px', padding: '1rem' }}>
+            <div style={{ fontSize: '0.72rem', fontWeight: 700, color: '#dc2626' }}>URGENT / CRITICAL</div>
+            <div style={{ fontSize: '1.45rem', fontWeight: 800, color: '#dc2626', marginTop: '0.25rem' }}>{urgentRequests}</div>
+          </div>
+          <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '8px', padding: '1rem' }}>
+            <div style={{ fontSize: '0.72rem', fontWeight: 700, color: '#16a34a' }}>COMPLETED</div>
+            <div style={{ fontSize: '1.45rem', fontWeight: 800, color: '#16a34a', marginTop: '0.25rem' }}>{completedRequests}</div>
+          </div>
+          <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '8px', padding: '1rem' }}>
+            <div style={{ fontSize: '0.72rem', fontWeight: 700, color: '#991b1b' }}>BLOOD REQUESTS</div>
+            <div style={{ fontSize: '1.45rem', fontWeight: 800, color: '#991b1b', marginTop: '0.25rem' }}>{bloodRequests}</div>
+          </div>
+          <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '8px', padding: '1rem' }}>
+            <div style={{ fontSize: '0.72rem', fontWeight: 700, color: '#1d4ed8' }}>MEDICINE REQUESTS</div>
+            <div style={{ fontSize: '1.45rem', fontWeight: 800, color: '#1d4ed8', marginTop: '0.25rem' }}>{medicineRequests}</div>
           </div>
         </div>
 
@@ -404,26 +490,30 @@ export const AdminDashboardPage: React.FC = () => {
                         </td>
 
                         <td style={{ padding: '1rem 1.25rem', textAlign: 'right' }}>
-                          {isPending ? (
-                            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem' }}>
-                              <button
-                                onClick={() => setPendingAction({ type: 'APPROVE', hospital })}
-                                style={{ background: '#16a34a', color: '#ffffff', border: 'none', padding: '0.4rem 0.75rem', borderRadius: '5px', fontSize: '0.8rem', fontWeight: 600, cursor: 'pointer' }}
-                              >
-                                Approve
-                              </button>
-                              <button
-                                onClick={() => setPendingAction({ type: 'REJECT', hospital })}
-                                style={{ background: '#dc2626', color: '#ffffff', border: 'none', padding: '0.4rem 0.75rem', borderRadius: '5px', fontSize: '0.8rem', fontWeight: 600, cursor: 'pointer' }}
-                              >
-                                Reject
-                              </button>
-                            </div>
-                          ) : (
-                            <span style={{ color: '#94a3b8', fontSize: '0.8rem', fontStyle: 'italic' }}>
-                              Decision Finalized
-                            </span>
-                          )}
+                          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.45rem', flexWrap: 'wrap' }}>
+                            {isPending && (
+                              <>
+                                <button
+                                  onClick={() => setPendingAction({ type: 'APPROVE', hospital })}
+                                  style={{ background: '#16a34a', color: '#ffffff', border: 'none', padding: '0.4rem 0.75rem', borderRadius: '5px', fontSize: '0.8rem', fontWeight: 600, cursor: 'pointer' }}
+                                >
+                                  Approve
+                                </button>
+                                <button
+                                  onClick={() => { setPendingAction({ type: 'REJECT', hospital }); setRejectionError(null); }}
+                                  style={{ background: '#dc2626', color: '#ffffff', border: 'none', padding: '0.4rem 0.75rem', borderRadius: '5px', fontSize: '0.8rem', fontWeight: 600, cursor: 'pointer' }}
+                                >
+                                  Reject
+                                </button>
+                              </>
+                            )}
+                            <button
+                              onClick={() => void openHospitalDetails(hospital)}
+                              style={{ background: '#f8fafc', color: '#2563eb', border: '1px solid #cbd5e1', padding: '0.4rem 0.75rem', borderRadius: '5px', fontSize: '0.8rem', fontWeight: 600, cursor: 'pointer' }}
+                            >
+                              Details
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     );
@@ -474,15 +564,18 @@ export const AdminDashboardPage: React.FC = () => {
             {pendingAction.type === 'REJECT' && (
               <div style={{ marginBottom: '1.25rem' }}>
                 <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '0.4rem' }}>
-                  Rejection Reason (Optional, visible to the institution)
+                  Rejection Reason (Mandatory, visible to the institution)
                 </label>
                 <textarea
                   value={rejectionReasonInput}
-                  onChange={(e) => setRejectionReasonInput(e.target.value)}
+                  onChange={(e) => { setRejectionReasonInput(e.target.value); setRejectionError(null); }}
                   placeholder="e.g. Physical license could not be verified, or invalid regulatory documentation."
                   rows={3}
                   style={{ width: '100%', boxSizing: 'border-box', border: '1px solid #cbd5e1', borderRadius: '6px', padding: '0.5rem', fontSize: '0.82rem', color: '#0f172a', resize: 'vertical' }}
                 />
+                {rejectionError && (
+                  <p style={{ color: '#dc2626', fontSize: '0.78rem', margin: '0.35rem 0 0' }}>{rejectionError}</p>
+                )}
               </div>
             )}
 
@@ -513,6 +606,121 @@ export const AdminDashboardPage: React.FC = () => {
             </div>
           </div>
         </div>
+      )}
+
+      {/* Hospital Details / Edit / Suspend Modal */}
+      {selectedHospital && (
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.6)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1.5rem', zIndex: 1000 }}>
+          <div style={{ background: '#ffffff', borderRadius: '8px', maxWidth: '640px', width: '100%', maxHeight: '90vh', overflowY: 'auto', padding: '1.75rem' }}>
+            <h3 style={{ margin: '0 0 0.75rem', fontSize: '1.2rem', fontWeight: 700, color: '#0f172a' }}>
+              Hospital Account Details — {selectedHospital.hospitalName || selectedHospital.fullName}
+            </h3>
+
+            {isEditingHospital ? (
+              <form onSubmit={handleSaveHospitalEdit} style={{ background: '#f8fafc', padding: '1rem', borderRadius: '6px', border: '1px solid #e2e8f0', marginBottom: '1rem' }}>
+                <div style={{ marginBottom: '0.65rem' }}>
+                  <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, marginBottom: '0.2rem' }}>Hospital Name</label>
+                  <input type="text" required value={editHospName} onChange={(e) => setEditHospName(e.target.value)} style={{ width: '100%', padding: '0.45rem', borderRadius: '4px', border: '1px solid #cbd5e1' }} />
+                </div>
+                <div style={{ marginBottom: '0.65rem' }}>
+                  <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, marginBottom: '0.2rem' }}>Contact Person</label>
+                  <input type="text" value={editHospContact} onChange={(e) => setEditHospContact(e.target.value)} style={{ width: '100%', padding: '0.45rem', borderRadius: '4px', border: '1px solid #cbd5e1' }} />
+                </div>
+                <div style={{ marginBottom: '0.65rem' }}>
+                  <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, marginBottom: '0.2rem' }}>Phone</label>
+                  <input type="text" required value={editHospPhone} onChange={(e) => setEditHospPhone(e.target.value)} style={{ width: '100%', padding: '0.45rem', borderRadius: '4px', border: '1px solid #cbd5e1' }} />
+                </div>
+                <div style={{ marginBottom: '0.75rem' }}>
+                  <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, marginBottom: '0.2rem' }}>Address</label>
+                  <input type="text" value={editHospAddress} onChange={(e) => setEditHospAddress(e.target.value)} style={{ width: '100%', padding: '0.45rem', borderRadius: '4px', border: '1px solid #cbd5e1' }} />
+                </div>
+                <div style={{ display: 'flex', gap: '0.5rem' }}>
+                  <button type="submit" style={{ padding: '0.45rem 0.9rem', background: '#2563eb', color: '#fff', border: 'none', borderRadius: '4px', fontSize: '0.8rem', fontWeight: 600, cursor: 'pointer' }}>Save Changes</button>
+                  <button type="button" onClick={() => setIsEditingHospital(false)} style={{ padding: '0.45rem 0.9rem', background: '#fff', border: '1px solid #cbd5e1', borderRadius: '4px', fontSize: '0.8rem', cursor: 'pointer' }}>Cancel</button>
+                </div>
+              </form>
+            ) : (
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem', fontSize: '0.85rem', marginBottom: '1.25rem' }}>
+                <div><span style={{ color: '#64748b', display: 'block', fontSize: '0.72rem' }}>Email</span><strong>{selectedHospital.email}</strong></div>
+                <div><span style={{ color: '#64748b', display: 'block', fontSize: '0.72rem' }}>Phone</span><strong>{selectedHospital.phone}</strong></div>
+                <div><span style={{ color: '#64748b', display: 'block', fontSize: '0.72rem' }}>Contact Person</span><strong>{selectedHospital.contactPerson || '—'}</strong></div>
+                <div><span style={{ color: '#64748b', display: 'block', fontSize: '0.72rem' }}>Account Status</span><strong>{selectedHospital.status || 'ACTIVE'}</strong></div>
+                <div style={{ gridColumn: '1 / -1' }}><span style={{ color: '#64748b', display: 'block', fontSize: '0.72rem' }}>Address</span><strong>{selectedHospital.address || '—'}</strong></div>
+              </div>
+            )}
+
+            {hospitalDetail && (
+              <div style={{ background: '#f8fafc', padding: '0.85rem', borderRadius: '6px', border: '1px solid #e2e8f0', marginBottom: '1.25rem', fontSize: '0.82rem' }}>
+                <div style={{ fontWeight: 700, marginBottom: '0.4rem' }}>Facility Activity & Inventory Summary</div>
+                <div>Linked Facility: <strong>{hospitalDetail.facility?.name || 'Not linked to a facility record'}</strong></div>
+                <div>Blood Batches: <strong>{hospitalDetail.bloodInventoryCount}</strong> | Medicine Batches: <strong>{hospitalDetail.medicineInventoryCount}</strong> | Recent Requests: <strong>{hospitalDetail.recentRequests?.length || 0}</strong></div>
+              </div>
+            )}
+
+            <div style={{ display: 'flex', gap: '0.6rem', borderTop: '1px solid #e2e8f0', paddingTop: '1rem', flexWrap: 'wrap' }}>
+              <button onClick={() => setIsEditingHospital((v) => !v)} style={{ padding: '0.45rem 0.9rem', background: '#fff', border: '1px solid #cbd5e1', borderRadius: '6px', fontSize: '0.82rem', fontWeight: 600, cursor: 'pointer' }}>
+                Edit Hospital Details
+              </button>
+              <button
+                onClick={() => void handleToggleHospitalStatus(selectedHospital)}
+                style={{
+                  padding: '0.45rem 0.9rem',
+                  background: (selectedHospital.status || 'ACTIVE') === 'ACTIVE' ? '#fef2f2' : '#f0fdf4',
+                  color: (selectedHospital.status || 'ACTIVE') === 'ACTIVE' ? '#dc2626' : '#166534',
+                  border: '1px solid #cbd5e1',
+                  borderRadius: '6px',
+                  fontSize: '0.82rem',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                }}
+              >
+                {(selectedHospital.status || 'ACTIVE') === 'ACTIVE' ? 'Suspend Hospital' : 'Reactivate Hospital'}
+              </button>
+              <button onClick={() => setSelectedHospital(null)} style={{ marginLeft: 'auto', padding: '0.45rem 0.9rem', background: '#f1f5f9', border: '1px solid #cbd5e1', borderRadius: '6px', fontSize: '0.82rem', fontWeight: 600, cursor: 'pointer' }}>
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Recent Activity Overview Panels */}
+      {(recentRequests.length > 0 || recentRegistrations.length > 0) && (
+        <section style={{ maxWidth: '1200px', margin: '0 auto 2.5rem', padding: '0 1.5rem', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: '1.25rem' }}>
+          <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '8px', padding: '1.25rem' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
+              <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 700 }}>Recent Requests</h3>
+              <button onClick={() => navigate('/admin/requests')} style={{ background: 'none', border: 'none', color: '#2563eb', fontSize: '0.8rem', fontWeight: 600, cursor: 'pointer' }}>View All</button>
+            </div>
+            {recentRequests.length === 0 ? (
+              <p style={{ fontSize: '0.82rem', color: '#64748b' }}>No recent requests.</p>
+            ) : (
+              recentRequests.slice(0, 5).map((r: any) => (
+                <div key={r.id} style={{ display: 'flex', justifyContent: 'space-between', padding: '0.5rem 0', borderBottom: '1px solid #f1f5f9', fontSize: '0.82rem' }}>
+                  <span><strong>{r.requestType}</strong> — {r.requestNumber || r.id.substring(0, 8)}</span>
+                  <span style={{ color: '#64748b' }}>{r.status}</span>
+                </div>
+              ))
+            )}
+          </div>
+
+          <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '8px', padding: '1.25rem' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
+              <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 700 }}>Recent Registrations</h3>
+              <button onClick={() => navigate('/admin/users')} style={{ background: 'none', border: 'none', color: '#2563eb', fontSize: '0.8rem', fontWeight: 600, cursor: 'pointer' }}>View All</button>
+            </div>
+            {recentRegistrations.length === 0 ? (
+              <p style={{ fontSize: '0.82rem', color: '#64748b' }}>No recent registrations.</p>
+            ) : (
+              recentRegistrations.slice(0, 5).map((u: any) => (
+                <div key={u.id} style={{ display: 'flex', justifyContent: 'space-between', padding: '0.5rem 0', borderBottom: '1px solid #f1f5f9', fontSize: '0.82rem' }}>
+                  <span><strong>{u.fullName}</strong> ({u.role})</span>
+                  <span style={{ color: '#64748b' }}>{new Date(u.createdAt).toLocaleDateString()}</span>
+                </div>
+              ))
+            )}
+          </div>
+        </section>
       )}
     </div>
   );
