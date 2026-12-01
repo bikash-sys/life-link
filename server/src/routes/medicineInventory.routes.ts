@@ -4,6 +4,7 @@ import {
   listMedicineInventoryHandler,
   getMedicineBatchByIdHandler,
   updateMedicineStockHandler,
+  deleteMedicineBatchHandler,
   reserveMedicineStockHandler,
   releaseMedicineStockHandler,
 } from '../controllers/inventory.controller.js';
@@ -18,6 +19,7 @@ router.get('/:id', getMedicineBatchByIdHandler);
 // Authorized medicine inventory management
 router.post('/', authenticate, requireAuth, createMedicineBatchHandler);
 router.patch('/:id/stock', authenticate, requireAuth, updateMedicineStockHandler);
+router.delete('/:id', authenticate, requireAuth, deleteMedicineBatchHandler);
 
 // Atomic reservation lifecycle endpoints
 router.post('/:id/reserve', authenticate, requireAuth, reserveMedicineStockHandler);

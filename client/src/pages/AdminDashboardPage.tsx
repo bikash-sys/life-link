@@ -140,6 +140,13 @@ export const AdminDashboardPage: React.FC = () => {
         </div>
 
         <div className="admin-header-right">
+          <button
+            type="button"
+            onClick={() => navigate('/dashboard')}
+            className="btn-secondary btn-sm"
+          >
+            <span>Network Overview</span>
+          </button>
           <div className="admin-profile-snippet">
             <span className="admin-user-name">{user.name}</span>
             <span className="admin-user-email">{user.email}</span>

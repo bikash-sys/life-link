@@ -2,7 +2,8 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { RefreshCw, Eye, XCircle, Clock } from 'lucide-react';
 import { apiClient } from '../../api/client';
 import { RequestRecord, RequestStatus, RequestType } from '../../types/api';
-import { StatusBadge, UrgencyBadge } from '../StatusBadge';
+import { RequestStatusBadge as StatusBadge, UrgencyBadge } from '../common/StatusBadge';
+import { ConfirmModal } from '../common/ConfirmModal';
 
 interface MyRequestsViewProps {
   refreshTrigger: number;
@@ -15,6 +16,7 @@ export const MyRequestsView: React.FC<MyRequestsViewProps> = ({ refreshTrigger }
   const [typeFilter, setTypeFilter] = useState<RequestType | ''>('');
   const [loading, setLoading] = useState(true);
   const [actionId, setActionId] = useState<string | null>(null);
+  const [cancelTarget, setCancelTarget] = useState<RequestRecord | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const loadRequests = useCallback(async () => {
@@ -48,11 +50,9 @@ export const MyRequestsView: React.FC<MyRequestsViewProps> = ({ refreshTrigger }
     }
   };
 
-  const handleCancel = async (req: RequestRecord) => {
-    const confirmed = window.confirm(
-      `Cancel request ${req.requestNumber}? This action cannot be undone.`
-    );
-    if (!confirmed) return;
+  const handleConfirmCancel = async () => {
+    if (!cancelTarget) return;
+    const req = cancelTarget;
 
     setActionId(req.id);
     setError(null);
@@ -62,8 +62,10 @@ export const MyRequestsView: React.FC<MyRequestsViewProps> = ({ refreshTrigger }
       if (selectedRequest?.id === req.id) {
         setSelectedRequest(updated);
       }
+      setCancelTarget(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to cancel request');
+      setCancelTarget(null);
     } finally {
       setActionId(null);
     }
@@ -164,7 +166,7 @@ export const MyRequestsView: React.FC<MyRequestsViewProps> = ({ refreshTrigger }
                             type="button"
                             className="btn-danger btn-xs"
                             disabled={actionId === req.id}
-                            onClick={() => void handleCancel(req)}
+                            onClick={() => setCancelTarget(req)}
                           >
                             <XCircle size={13} />
                             Cancel
@@ -240,6 +242,20 @@ export const MyRequestsView: React.FC<MyRequestsViewProps> = ({ refreshTrigger }
           </div>
         </div>
       )}
+
+      <ConfirmModal
+        isOpen={Boolean(cancelTarget)}
+        title="Cancel Clinical Requisition"
+        message={
+          cancelTarget
+            ? `Are you sure you want to cancel request ${cancelTarget.requestNumber}? Any active inventory holds will be released.`
+            : ''
+        }
+        confirmLabel="Confirm Cancellation"
+        isSubmitting={Boolean(cancelTarget && actionId === cancelTarget.id)}
+        onConfirm={() => void handleConfirmCancel()}
+        onCancel={() => setCancelTarget(null)}
+      />
     </section>
   );
 };

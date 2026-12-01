@@ -27,6 +27,7 @@ import {
 } from '../errors/appError.js';
 import { FacilityService } from './facility.service.js';
 import { getPrismaClient } from '../db/prisma.js';
+import { activityEventBus } from '../utils/eventBus.js';
 
 const bloodGroupToPrisma: Record<string, any> = {
   'A+': 'A_POS',
@@ -243,12 +244,21 @@ export class InventoryService {
     return Math.max(0, total - reserved);
   }
 
+  public static getAuditLogs() {
+    return [...InventoryService.auditLogsStore];
+  }
+
   private enforceFacilityStaffAccess(facilityId: string, actor?: AuthUser): void {
     if (!actor) {
       throw new ForbiddenError('Authentication required to modify inventory');
     }
     if (actor.role === 'USER') {
       throw new ForbiddenError('Ordinary users are not authorized to manage inventory');
+    }
+    if (actor.role === 'HOSPITAL' && actor.approvalStatus && actor.approvalStatus !== 'APPROVED') {
+      throw new ForbiddenError(
+        'Unapproved hospital accounts cannot modify inventory'
+      );
     }
     if (actor.role === 'FACILITY_STAFF' && actor.facilityId !== facilityId) {
       throw new ForbiddenError(
@@ -264,6 +274,8 @@ export class InventoryService {
     details: Record<string, unknown>,
     actor?: AuthUser
   ): Promise<void> {
+    activityEventBus.emit('domain:event', { entityType, action, entityId });
+
     if (InventoryService.isPostgres()) {
       try {
         const prisma = getPrismaClient();
@@ -964,6 +976,42 @@ export class InventoryService {
     return updated;
   }
 
+  /**
+   * Deletes a blood inventory batch if it has no active reserved units.
+   */
+  public async deleteBloodBatch(id: string, actor?: AuthUser): Promise<void> {
+    const batch = await this.getBloodBatchById(id);
+    this.enforceFacilityStaffAccess(batch.facilityId, actor);
+
+    if (batch.reservedUnits > 0) {
+      throw new ConflictError(
+        `Cannot delete blood batch '${batch.batchNumber}' while ${batch.reservedUnits} unit(s) are reserved for active requests`
+      );
+    }
+
+    if (InventoryService.isPostgres()) {
+      const prisma = getPrismaClient();
+      await prisma.bloodInventory.delete({ where: { id } });
+      await this.logAudit(
+        'BLOOD_INVENTORY',
+        id,
+        'DELETE_BATCH',
+        { batchNumber: batch.batchNumber, bloodGroup: batch.bloodGroup },
+        actor
+      );
+      return;
+    }
+
+    InventoryService.bloodInventoryStore.delete(id);
+    await this.logAudit(
+      'BLOOD_INVENTORY',
+      id,
+      'DELETE_BATCH',
+      { batchNumber: batch.batchNumber, bloodGroup: batch.bloodGroup },
+      actor
+    );
+  }
+
   // ==========================================
   // 4. MEDICINE INVENTORY BATCH OPERATIONS
   // ==========================================
@@ -1304,6 +1352,42 @@ export class InventoryService {
     );
 
     return updated;
+  }
+
+  /**
+   * Deletes a medicine inventory batch if it has no active reserved units.
+   */
+  public async deleteMedicineBatch(id: string, actor?: AuthUser): Promise<void> {
+    const batch = await this.getMedicineBatchById(id);
+    this.enforceFacilityStaffAccess(batch.facilityId, actor);
+
+    if (batch.reservedUnits > 0) {
+      throw new ConflictError(
+        `Cannot delete medicine batch '${batch.batchNumber}' while ${batch.reservedUnits} unit(s) are reserved for active requests`
+      );
+    }
+
+    if (InventoryService.isPostgres()) {
+      const prisma = getPrismaClient();
+      await prisma.medicineInventory.delete({ where: { id } });
+      await this.logAudit(
+        'MEDICINE_INVENTORY',
+        id,
+        'DELETE_BATCH',
+        { batchNumber: batch.batchNumber, medicineName: batch.medicine?.name },
+        actor
+      );
+      return;
+    }
+
+    InventoryService.medicineInventoryStore.delete(id);
+    await this.logAudit(
+      'MEDICINE_INVENTORY',
+      id,
+      'DELETE_BATCH',
+      { batchNumber: batch.batchNumber, medicineName: batch.medicine?.name },
+      actor
+    );
   }
 
   // ==========================================

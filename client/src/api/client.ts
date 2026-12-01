@@ -1,4 +1,5 @@
 import {
+  ActivityFeedItem,
   AuthUser,
   HospitalApplication,
   HospitalApprovalStatus,
@@ -6,6 +7,7 @@ import {
   BloodFacilityMatch,
   BloodGroup,
   BloodInventoryBatch,
+  DashboardSummary,
   Facility,
   Medicine,
   MedicineFacilityMatch,
@@ -166,9 +168,114 @@ export const apiClient = {
     return res.data.user;
   },
 
-  async listFacilities(): Promise<Facility[]> {
-    const res = await apiFetch<{ data: Facility[] }>('/facilities?limit=100');
+  async updateProfile(payload: {
+    fullName?: string;
+    phone?: string;
+    contactPerson?: string;
+    address?: string;
+  }): Promise<AuthUser> {
+    const res = await apiFetch<{ data: { user: AuthUser } }>('/auth/me', {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    });
+    return res.data.user;
+  },
+
+  async changePassword(payload: {
+    currentPassword: string;
+    newPassword: string;
+  }): Promise<{ message: string }> {
+    return apiFetch<{ message: string }>('/auth/change-password', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async getDashboardSummary(): Promise<DashboardSummary> {
+    const res = await apiFetch<{ data: DashboardSummary }>('/dashboard/summary');
     return res.data;
+  },
+
+  async listActivities(params?: {
+    type?: string;
+    search?: string;
+    limit?: number;
+  }): Promise<ActivityFeedItem[]> {
+    const qs = new URLSearchParams();
+    if (params?.type && params.type !== 'ALL') qs.set('type', params.type);
+    if (params?.search && params.search.trim()) qs.set('search', params.search.trim());
+    if (params?.limit) qs.set('limit', String(params.limit));
+    const query = qs.toString() ? `?${qs.toString()}` : '';
+    const res = await apiFetch<{ data: ActivityFeedItem[] }>(`/activity${query}`);
+    return res.data;
+  },
+
+  async listFacilities(params?: {
+    search?: string;
+    facilityType?: string;
+    city?: string;
+    isVerified?: boolean;
+    page?: number;
+    limit?: number;
+  }): Promise<Facility[]> {
+    const qs = new URLSearchParams();
+    if (params?.search) qs.set('search', params.search);
+    if (params?.facilityType && params.facilityType !== 'ALL') qs.set('facilityType', params.facilityType);
+    if (params?.city) qs.set('city', params.city);
+    if (params?.isVerified !== undefined) qs.set('isVerified', String(params.isVerified));
+    qs.set('page', String(params?.page || 1));
+    qs.set('limit', String(params?.limit || 100));
+    const res = await apiFetch<{ data: Facility[] }>(`/facilities?${qs.toString()}`);
+    return res.data;
+  },
+
+  async createFacility(payload: {
+    name: string;
+    facilityType: 'HOSPITAL' | 'BLOOD_BANK' | 'PHARMACY';
+    address: string;
+    city: string;
+    state: string;
+    postalCode?: string;
+    contactPhone: string;
+    contactEmail?: string;
+  }): Promise<Facility> {
+    const res = await apiFetch<{ data: Facility }>('/facilities', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    return res.data;
+  },
+
+  async updateFacility(
+    id: string,
+    payload: Partial<{
+      name: string;
+      facilityType: 'HOSPITAL' | 'BLOOD_BANK' | 'PHARMACY';
+      address: string;
+      city: string;
+      state: string;
+      postalCode: string | null;
+      contactPhone: string;
+      contactEmail: string | null;
+    }>
+  ): Promise<Facility> {
+    const res = await apiFetch<{ data: Facility }>(`/facilities/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    });
+    return res.data;
+  },
+
+  async verifyFacility(id: string, isVerified: boolean): Promise<Facility> {
+    const res = await apiFetch<{ data: Facility }>(`/facilities/${id}/verify`, {
+      method: 'PATCH',
+      body: JSON.stringify({ isVerified }),
+    });
+    return res.data;
+  },
+
+  async deleteFacility(id: string): Promise<void> {
+    await apiFetch(`/facilities/${id}`, { method: 'DELETE' });
   },
 
   async listBloodComponents(): Promise<BloodComponent[]> {
@@ -176,9 +283,151 @@ export const apiClient = {
     return res.data;
   },
 
+  async listBloodInventory(params?: {
+    facilityId?: string;
+    bloodGroup?: BloodGroup | '';
+    componentCode?: string;
+    status?: string;
+    availableOnly?: boolean;
+    excludeExpired?: boolean;
+    search?: string;
+    page?: number;
+    limit?: number;
+  }): Promise<{
+    data: BloodInventoryBatch[];
+    pagination: { total: number; page: number; limit: number; totalPages: number };
+  }> {
+    const qs = new URLSearchParams();
+    if (params?.facilityId) qs.set('facilityId', params.facilityId);
+    if (params?.bloodGroup) qs.set('bloodGroup', params.bloodGroup);
+    if (params?.componentCode && params.componentCode !== 'ALL') qs.set('componentCode', params.componentCode);
+    if (params?.status && params.status !== 'ALL') qs.set('status', params.status);
+    if (params?.availableOnly) qs.set('availableOnly', 'true');
+    if (params?.excludeExpired) qs.set('excludeExpired', 'true');
+    if (params?.search) qs.set('search', params.search);
+    qs.set('page', String(params?.page || 1));
+    qs.set('limit', String(params?.limit || 100));
+    return apiFetch(`/blood-inventory?${qs.toString()}`);
+  },
+
+  async createBloodBatch(payload: {
+    facilityId: string;
+    componentId: string;
+    bloodGroup: BloodGroup;
+    batchNumber: string;
+    totalUnits: number;
+    collectionDate: string;
+    expiryDate: string;
+    storageLocation?: string;
+  }): Promise<BloodInventoryBatch> {
+    const res = await apiFetch<{ data: BloodInventoryBatch }>('/blood-inventory', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    return res.data;
+  },
+
+  async updateBloodBatch(
+    id: string,
+    payload: {
+      totalUnits?: number;
+      status?: 'AVAILABLE' | 'RESERVED' | 'EXPIRED' | 'QUARANTINED';
+      storageLocation?: string | null;
+      notes?: string;
+    }
+  ): Promise<BloodInventoryBatch> {
+    const res = await apiFetch<{ data: BloodInventoryBatch }>(`/blood-inventory/${id}/stock`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    });
+    return res.data;
+  },
+
+  async deleteBloodBatch(id: string): Promise<void> {
+    await apiFetch(`/blood-inventory/${id}`, { method: 'DELETE' });
+  },
+
   async listMedicines(): Promise<Medicine[]> {
     const res = await apiFetch<{ data: Medicine[] }>('/medicines?limit=100');
     return res.data;
+  },
+
+  async createMedicine(payload: {
+    name: string;
+    genericName: string;
+    dosageForm: 'TABLET' | 'CAPSULE' | 'INJECTION' | 'SYRUP' | 'VIAL' | 'IV_INFUSION';
+    strength: string;
+    manufacturer?: string;
+    category?: string;
+    description?: string;
+  }): Promise<Medicine> {
+    const res = await apiFetch<{ data: Medicine }>('/medicines', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    return res.data;
+  },
+
+  async listMedicineInventory(params?: {
+    facilityId?: string;
+    medicineId?: string;
+    dosageForm?: string;
+    status?: string;
+    availableOnly?: boolean;
+    excludeExpired?: boolean;
+    search?: string;
+    page?: number;
+    limit?: number;
+  }): Promise<{
+    data: MedicineInventoryBatch[];
+    pagination: { total: number; page: number; limit: number; totalPages: number };
+  }> {
+    const qs = new URLSearchParams();
+    if (params?.facilityId) qs.set('facilityId', params.facilityId);
+    if (params?.medicineId) qs.set('medicineId', params.medicineId);
+    if (params?.dosageForm && params.dosageForm !== 'ALL') qs.set('dosageForm', params.dosageForm);
+    if (params?.status && params.status !== 'ALL') qs.set('status', params.status);
+    if (params?.availableOnly) qs.set('availableOnly', 'true');
+    if (params?.excludeExpired) qs.set('excludeExpired', 'true');
+    if (params?.search) qs.set('search', params.search);
+    qs.set('page', String(params?.page || 1));
+    qs.set('limit', String(params?.limit || 100));
+    return apiFetch(`/medicine-inventory?${qs.toString()}`);
+  },
+
+  async createMedicineBatch(payload: {
+    facilityId: string;
+    medicineId: string;
+    batchNumber: string;
+    totalUnits: number;
+    expiryDate: string;
+    storageLocation?: string;
+  }): Promise<MedicineInventoryBatch> {
+    const res = await apiFetch<{ data: MedicineInventoryBatch }>('/medicine-inventory', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    return res.data;
+  },
+
+  async updateMedicineBatch(
+    id: string,
+    payload: {
+      totalUnits?: number;
+      status?: 'AVAILABLE' | 'RESERVED' | 'EXPIRED' | 'QUARANTINED';
+      storageLocation?: string | null;
+      notes?: string;
+    }
+  ): Promise<MedicineInventoryBatch> {
+    const res = await apiFetch<{ data: MedicineInventoryBatch }>(`/medicine-inventory/${id}/stock`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    });
+    return res.data;
+  },
+
+  async deleteMedicineBatch(id: string): Promise<void> {
+    await apiFetch(`/medicine-inventory/${id}`, { method: 'DELETE' });
   },
 
   async listFacilityBloodInventory(facilityId: string): Promise<BloodInventoryBatch[]> {

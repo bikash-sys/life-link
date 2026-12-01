@@ -2,7 +2,7 @@ import React from 'react';
 import { X, Building2, MapPin, Calendar, CheckCircle2, ShieldCheck } from 'lucide-react';
 import { BloodBatchItem } from '../../types';
 import { StatusBadge } from '../common/StatusBadge';
-import { BLOOD_GROUP_THRESHOLDS } from '../../mock/mockData';
+import { BLOOD_GROUP_THRESHOLDS } from '../../utils/inventoryConstants';
 
 interface BatchDetailModalProps {
   batch: BloodBatchItem | null;
@@ -12,16 +12,15 @@ interface BatchDetailModalProps {
 export const BatchDetailModal: React.FC<BatchDetailModalProps> = ({ batch, onClose }) => {
   if (!batch) return null;
 
-  // Compute days remaining until expiry
-  const today = new Date('2026-11-16');
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
   const exp = new Date(batch.expiryDate);
   const diffDays = Math.ceil((exp.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
-  const threshold = BLOOD_GROUP_THRESHOLDS[batch.bloodGroup] || 50;
+  const threshold = BLOOD_GROUP_THRESHOLDS[batch.bloodGroup] || 30;
 
   return (
     <div className="modal-backdrop" onClick={onClose} role="dialog" aria-modal="true" aria-labelledby="detail-modal-title">
       <div className="modal-dialog modal-dialog-detail" onClick={(e) => e.stopPropagation()}>
-        {/* Header */}
         <div className="modal-header">
           <div className="detail-header-left">
             <span className={`blood-group-badge size-lg blood-group-${batch.bloodGroup.replace('+', 'pos').replace('-', 'neg')}`}>
@@ -42,9 +41,7 @@ export const BatchDetailModal: React.FC<BatchDetailModalProps> = ({ batch, onClo
           </button>
         </div>
 
-        {/* Modal Body */}
         <div className="modal-detail-body">
-          {/* Key Metric Strip */}
           <div className="detail-metric-grid">
             <div className="detail-metric-box">
               <span className="box-label">Available Units</span>
@@ -70,7 +67,6 @@ export const BatchDetailModal: React.FC<BatchDetailModalProps> = ({ batch, onClo
             </div>
           </div>
 
-          {/* Details Specification Table */}
           <div className="detail-specs-table">
             <div className="spec-row">
               <span className="spec-label">
@@ -93,7 +89,7 @@ export const BatchDetailModal: React.FC<BatchDetailModalProps> = ({ batch, onClo
               <span className="spec-label">
                 <MapPin size={14} /> Storage Location:
               </span>
-              <span className="spec-val">{batch.storageLocation}</span>
+              <span className="spec-val">{batch.storageLocation || 'Not specified'}</span>
             </div>
             <div className="spec-row">
               <span className="spec-label">
@@ -106,9 +102,9 @@ export const BatchDetailModal: React.FC<BatchDetailModalProps> = ({ batch, onClo
                 <ShieldCheck size={14} /> Cold-Chain Protocol:
               </span>
               <span className="spec-val">
-                {batch.componentCode === 'PLT'
+                {batch.componentCode.includes('PLT') || batch.componentCode.includes('PLATELET')
                   ? 'Continuous 20°C - 24°C gentle agitation'
-                  : batch.componentCode === 'FFP' || batch.componentCode === 'CRYO'
+                  : batch.componentCode.includes('FFP') || batch.componentCode.includes('CRYO')
                   ? 'Deep-freeze ≤ -18°C verified'
                   : 'Refrigerated 2°C - 6°C cold room verified'}
               </span>
@@ -124,7 +120,6 @@ export const BatchDetailModal: React.FC<BatchDetailModalProps> = ({ batch, onClo
           </div>
         </div>
 
-        {/* Footer */}
         <div className="modal-footer">
           <button
             type="button"

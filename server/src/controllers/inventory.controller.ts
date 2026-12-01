@@ -201,6 +201,23 @@ export const updateBloodStockHandler = async (
   }
 };
 
+export const deleteBloodBatchHandler = async (
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    const { id } = idParamSchema.parse(req.params);
+    await inventoryService.deleteBloodBatch(id, req.user);
+    res.status(200).json({
+      status: 'success',
+      message: 'Blood batch deleted successfully',
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 export const reserveBloodStockHandler = async (
   req: Request,
   res: Response,
@@ -335,6 +352,23 @@ export const updateMedicineStockHandler = async (
     res.status(200).json({
       status: 'success',
       data: updated,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const deleteMedicineBatchHandler = async (
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    const { id } = idParamSchema.parse(req.params);
+    await inventoryService.deleteMedicineBatch(id, req.user);
+    res.status(200).json({
+      status: 'success',
+      message: 'Medicine batch deleted successfully',
     });
   } catch (error) {
     next(error);

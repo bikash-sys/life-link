@@ -1,5 +1,6 @@
 import React from 'react';
-import { Pill } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Pill, ArrowRight } from 'lucide-react';
 import { MedicineItem } from '../../types';
 import { StatusBadge } from '../common/StatusBadge';
 
@@ -21,11 +22,20 @@ export const MedicineInventory: React.FC<MedicineInventoryProps> = ({ medicines 
           </div>
         </div>
         <div className="section-meta-pill">
-          <span className="text-muted-tag">{medicines.length} Tracked Formulations</span>
+          <span className="text-muted-tag">{medicines.length} Tracked Batches</span>
+          <Link to="/medicine-inventory" className="section-action-link">
+            <span>Manage Medicines</span>
+            <ArrowRight size={14} />
+          </Link>
         </div>
       </div>
 
-      <div className="table-responsive-wrapper">
+      {medicines.length === 0 ? (
+        <div className="empty-state" style={{ padding: '1.5rem', textAlign: 'center', color: '#64748b' }}>
+          No medicine inventory batches recorded yet.
+        </div>
+      ) : (
+        <div className="table-responsive-wrapper">
         <table className="medical-table" aria-label="Medicine Inventory Table">
           <thead>
             <tr>
@@ -65,6 +75,7 @@ export const MedicineInventory: React.FC<MedicineInventoryProps> = ({ medicines 
           </tbody>
         </table>
       </div>
+      )}
     </section>
   );
 };

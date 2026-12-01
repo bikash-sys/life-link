@@ -10,6 +10,8 @@ import {
   ScrollText,
   Settings,
   LogOut,
+  LogIn,
+  ShieldCheck,
   X,
   User,
 } from 'lucide-react';
@@ -21,6 +23,17 @@ interface SidebarProps {
   activeNav?: string;
   onSelectNav?: (navId: string) => void;
 }
+
+const ROUTE_MAP: Record<string, string> = {
+  dashboard: '/dashboard',
+  'blood-inventory': '/blood-inventory',
+  'medicine-inventory': '/medicine-inventory',
+  requests: '/requests',
+  facilities: '/facilities',
+  'activity-logs': '/activity',
+  settings: '/settings',
+  admin: '/admin',
+};
 
 export const Sidebar: React.FC<SidebarProps> = ({
   isOpen,
@@ -41,19 +54,24 @@ export const Sidebar: React.FC<SidebarProps> = ({
     { id: 'settings', label: 'Settings', icon: Settings },
   ];
 
+  if (user?.role === 'ADMIN') {
+    navigationItems.push({
+      id: 'admin',
+      label: 'Admin Approvals',
+      icon: ShieldCheck,
+    });
+  }
+
   const handleNavClick = (id: string) => {
-    if (id === 'dashboard') {
-      navigate('/dashboard');
-    } else if (id === 'blood-inventory') {
-      navigate('/blood-inventory');
-    } else if (id === 'requests') {
-      navigate('/requests');
+    const targetRoute = ROUTE_MAP[id];
+    if (targetRoute) {
+      navigate(targetRoute);
     }
 
     if (onSelectNav) {
       onSelectNav(id);
     }
-    // Close sidebar on mobile upon item selection
+
     if (isOpen) {
       onClose();
     }
@@ -61,11 +79,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   const handleLogout = () => {
     logout();
+    navigate('/login');
   };
 
   return (
     <>
-      {/* Mobile Backdrop Overlay */}
       {isOpen && (
         <div
           className="sidebar-backdrop"
@@ -111,11 +129,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   >
                     <Icon className="nav-icon" size={18} />
                     <span className="nav-label">{item.label}</span>
-                    {item.id === 'blood-inventory' && (
-                      <span className="nav-counter-critical" title="3 blood groups critical">
-                        3
-                      </span>
-                    )}
                   </button>
                 </li>
               );
@@ -123,32 +136,43 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </ul>
         </nav>
 
-        {/* User Profile & Logout Section at Bottom */}
+        {/* User Profile & Auth Action Footer */}
         <div className="sidebar-footer">
           <div className="user-profile-card">
             <div className="user-avatar" aria-hidden="true">
               <User size={18} />
             </div>
             <div className="user-info">
-              <span className="user-name">{user?.name || 'Healthcare Staff'}</span>
-              <span className="user-facility" title={user?.facilityName}>
-                {user?.facilityName || 'Facility Member'}
+              <span className="user-name">{user ? user.name : 'Public Visitor'}</span>
+              <span className="user-facility" title={user?.facilityName || 'Guest Read Access'}>
+                {user ? user.facilityName || user.role : 'Sign in for full access'}
               </span>
             </div>
           </div>
 
-          <button
-            type="button"
-            className="btn-logout"
-            onClick={handleLogout}
-            title="Log out from LifeLink"
-          >
-            <LogOut size={16} />
-            <span>Sign Out</span>
-          </button>
+          {user ? (
+            <button
+              type="button"
+              className="btn-logout"
+              onClick={handleLogout}
+              title="Log out from LifeLink"
+            >
+              <LogOut size={16} />
+              <span>Sign Out</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="btn-logout"
+              onClick={() => navigate('/login')}
+              title="Sign in to LifeLink"
+            >
+              <LogIn size={16} />
+              <span>Sign In</span>
+            </button>
+          )}
         </div>
       </aside>
     </>
   );
 };
-

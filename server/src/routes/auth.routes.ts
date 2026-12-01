@@ -4,6 +4,8 @@ import {
   registerHospitalHandler,
   loginHandler,
   getMeHandler,
+  updateMeHandler,
+  changePasswordHandler,
 } from '../controllers/auth.controller.js';
 import { authenticate, requireAuth } from '../middleware/auth.middleware.js';
 
@@ -14,7 +16,9 @@ router.post('/register', registerHandler);
 router.post('/register-hospital', registerHospitalHandler);
 router.post('/login', loginHandler);
 
-// Protected Identity & Profile Endpoint
+// Protected Identity & Settings Endpoints
 router.get('/me', authenticate, requireAuth, getMeHandler);
+router.patch('/me', authenticate, requireAuth, updateMeHandler);
+router.post('/change-password', authenticate, requireAuth, changePasswordHandler);
 
 export default router;

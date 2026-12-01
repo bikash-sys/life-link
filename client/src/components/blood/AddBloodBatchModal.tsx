@@ -1,142 +1,141 @@
 import React, { useState, useEffect } from 'react';
-import { X, AlertCircle, ShieldAlert, Check } from 'lucide-react';
-import { BloodGroup, BloodBatchItem, InventoryHealthStatus } from '../../types';
-import { STANDARD_BLOOD_COMPONENTS, BLOOD_GROUP_THRESHOLDS } from '../../mock/mockData';
+import { X, AlertCircle, Check } from 'lucide-react';
+import { BloodGroup } from '../../types';
+import { BloodComponent, Facility } from '../../types/api';
+import { apiClient } from '../../api/client';
 
 interface AddBloodBatchModalProps {
   isOpen: boolean;
+  facilities: Facility[];
+  components: BloodComponent[];
+  defaultFacilityId?: string | null;
   onClose: () => void;
-  onAddBatch: (batch: BloodBatchItem) => void;
+  onBatchCreated: (batchNumber: string) => void;
 }
 
 export const AddBloodBatchModal: React.FC<AddBloodBatchModalProps> = ({
   isOpen,
+  facilities,
+  components,
+  defaultFacilityId,
   onClose,
-  onAddBatch,
+  onBatchCreated,
 }) => {
-  // Pre-fill today's date (2026-11-16)
-  const todayStr = '2026-11-16';
+  const todayStr = new Date().toISOString().split('T')[0];
 
+  const [facilityId, setFacilityId] = useState<string>('');
   const [bloodGroup, setBloodGroup] = useState<BloodGroup>('O-');
-  const [componentCode, setComponentCode] = useState<string>('PRBC');
+  const [componentId, setComponentId] = useState<string>('');
   const [batchNumber, setBatchNumber] = useState<string>('');
   const [collectionDate, setCollectionDate] = useState<string>(todayStr);
   const [expiryDate, setExpiryDate] = useState<string>('');
   const [totalUnits, setTotalUnits] = useState<number>(10);
   const [storageLocation, setStorageLocation] = useState<string>('Cold Vault 1 — Shelf A-01');
-  const [notes, setNotes] = useState<string>('');
 
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [submitting, setSubmitting] = useState(false);
+  const [apiError, setApiError] = useState<string | null>(null);
 
-  // Auto-calculate expiry date when componentCode or collectionDate changes
   useEffect(() => {
-    const comp = STANDARD_BLOOD_COMPONENTS.find((c) => c.code === componentCode);
+    if (!isOpen) return;
+    setErrors({});
+    setApiError(null);
+
+    if (defaultFacilityId && facilities.some((f) => f.id === defaultFacilityId)) {
+      setFacilityId(defaultFacilityId);
+    } else if (facilities.length > 0 && !facilityId) {
+      setFacilityId(facilities[0].id);
+    }
+
+    if (components.length > 0 && !componentId) {
+      setComponentId(components[0].id);
+    }
+  }, [isOpen, facilities, components, defaultFacilityId, facilityId, componentId]);
+
+  useEffect(() => {
+    const comp = components.find((c) => c.id === componentId);
     const shelfLifeDays = comp?.defaultShelfLifeDays || 42;
+    const code = comp?.code || 'PRBC';
 
-    try {
-      const colDate = new Date(collectionDate);
-      if (!isNaN(colDate.getTime())) {
-        const expDate = new Date(colDate);
-        expDate.setDate(expDate.getDate() + shelfLifeDays);
-        setExpiryDate(expDate.toISOString().split('T')[0]);
-      }
-    } catch {
-      // fallback
+    const colDate = new Date(collectionDate);
+    if (!isNaN(colDate.getTime())) {
+      const expDate = new Date(colDate);
+      expDate.setDate(expDate.getDate() + shelfLifeDays);
+      setExpiryDate(expDate.toISOString().split('T')[0]);
     }
 
-    // Auto-suggest batch ID if empty
-    if (!batchNumber || batchNumber.startsWith('BLD-2026-')) {
-      const randNum = Math.floor(100 + Math.random() * 900);
-      setBatchNumber(`BLD-2026-${componentCode}-${randNum}`);
+    if (!batchNumber || batchNumber.startsWith('BLD-')) {
+      const randNum = Math.floor(1000 + Math.random() * 9000);
+      setBatchNumber(`BLD-${new Date().getFullYear()}-${code.slice(0, 4)}-${randNum}`);
     }
-  }, [componentCode, collectionDate]);
+  }, [componentId, collectionDate, components]);
 
   if (!isOpen) return null;
 
   const validate = (): boolean => {
     const errs: Record<string, string> = {};
 
-    if (!batchNumber.trim()) {
-      errs.batchNumber = 'Batch / Donation identifier is required';
-    } else if (batchNumber.trim().length < 3) {
-      errs.batchNumber = 'Batch identifier must be at least 3 characters';
+    if (!facilityId) {
+      errs.facilityId = 'Please select a registered healthcare facility';
     }
-
+    if (!componentId) {
+      errs.componentId = 'Please select a blood component type';
+    }
+    if (!batchNumber.trim() || batchNumber.trim().length < 2) {
+      errs.batchNumber = 'Batch identifier must be at least 2 characters';
+    }
     if (!collectionDate) {
       errs.collectionDate = 'Collection date is required';
-    } else {
-      const col = new Date(collectionDate);
-      const now = new Date(todayStr);
-      if (col > now) {
-        errs.collectionDate = 'Collection date cannot be in the future';
-      }
+    } else if (collectionDate > todayStr) {
+      errs.collectionDate = 'Collection date cannot be in the future';
     }
-
     if (!expiryDate) {
       errs.expiryDate = 'Expiry date is required';
-    } else if (collectionDate && new Date(expiryDate) <= new Date(collectionDate)) {
+    } else if (collectionDate && expiryDate <= collectionDate) {
       errs.expiryDate = 'Expiry date must be strictly after collection date';
     }
-
-    if (!totalUnits || totalUnits < 1) {
-      errs.totalUnits = 'Total units must be an integer of at least 1 unit';
-    } else if (!Number.isInteger(Number(totalUnits))) {
-      errs.totalUnits = 'Total units must be a whole number';
+    if (!totalUnits || totalUnits < 1 || !Number.isInteger(Number(totalUnits))) {
+      errs.totalUnits = 'Total units must be a positive whole number';
     }
-
     if (!storageLocation.trim()) {
-      errs.storageLocation = 'Storage location is required for cold-chain audit';
+      errs.storageLocation = 'Storage location is required';
     }
 
     setErrors(errs);
     return Object.keys(errs).length === 0;
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setApiError(null);
     if (!validate()) return;
 
-    const selectedComp = STANDARD_BLOOD_COMPONENTS.find((c) => c.code === componentCode);
-    const threshold = BLOOD_GROUP_THRESHOLDS[bloodGroup] || 50;
-
-    // Derive health status logically from threshold
-    let derivedHealth: InventoryHealthStatus = 'Healthy';
-    if (totalUnits < threshold * 0.5) {
-      derivedHealth = 'Critical';
-    } else if (totalUnits < threshold) {
-      derivedHealth = 'Low';
+    setSubmitting(true);
+    try {
+      const created = await apiClient.createBloodBatch({
+        facilityId,
+        componentId,
+        bloodGroup,
+        batchNumber: batchNumber.trim().toUpperCase(),
+        totalUnits: Number(totalUnits),
+        collectionDate,
+        expiryDate,
+        storageLocation: storageLocation.trim(),
+      });
+      onBatchCreated(created.batchNumber);
+      onClose();
+    } catch (err) {
+      setApiError(err instanceof Error ? err.message : 'Failed to save blood batch to database');
+    } finally {
+      setSubmitting(false);
     }
-
-    const newBatch: BloodBatchItem = {
-      id: `batch-user-${Date.now()}`,
-      batchNumber: batchNumber.trim().toUpperCase(),
-      facilityId: 'fac-001',
-      facilityName: 'City Central Blood Bank',
-      componentId: selectedComp?.id || 'bc-001',
-      componentCode: componentCode,
-      componentName: selectedComp?.name || 'Packed Red Blood Cells',
-      bloodGroup: bloodGroup,
-      totalUnits: Number(totalUnits),
-      reservedUnits: 0,
-      availableUnits: Number(totalUnits),
-      collectionDate: collectionDate,
-      expiryDate: expiryDate,
-      storageLocation: storageLocation.trim(),
-      status: 'AVAILABLE',
-      healthStatus: derivedHealth,
-      notes: notes.trim() || undefined,
-    };
-
-    onAddBatch(newBatch);
-    onClose();
   };
 
-  const selectedCompObj = STANDARD_BLOOD_COMPONENTS.find((c) => c.code === componentCode);
+  const selectedCompObj = components.find((c) => c.id === componentId);
 
   return (
     <div className="modal-backdrop" onClick={onClose} role="dialog" aria-modal="true" aria-labelledby="add-modal-title">
       <div className="modal-dialog" onClick={(e) => e.stopPropagation()}>
-        {/* Modal Header */}
         <div className="modal-header">
           <div>
             <h2 id="add-modal-title" className="modal-title">Add Blood Unit Batch</h2>
@@ -152,19 +151,38 @@ export const AddBloodBatchModal: React.FC<AddBloodBatchModalProps> = ({
           </button>
         </div>
 
-        {/* Prototype Notice Banner */}
-        <div className="prototype-notice-box" role="status">
-          <ShieldAlert size={16} className="notice-icon" />
-          <div className="notice-text">
-            <strong>Frontend Prototype Mode:</strong> Newly added batches update local session
-            memory for demonstration. Real PostgreSQL batch persistence activates in Stage 6.
+        {apiError && (
+          <div className="alert-error" role="alert" style={{ margin: '0 1.25rem 0.75rem' }}>
+            {apiError}
           </div>
-        </div>
+        )}
 
-        {/* Form Body */}
         <form onSubmit={handleSubmit} noValidate className="modal-form">
+          <div className="form-field" style={{ marginBottom: '0.75rem' }}>
+            <label htmlFor="field-facility" className="field-label">
+              Healthcare Facility <span className="text-required">*</span>
+            </label>
+            <select
+              id="field-facility"
+              className="field-select"
+              value={facilityId}
+              onChange={(e) => setFacilityId(e.target.value)}
+            >
+              <option value="">Select facility...</option>
+              {facilities.map((f) => (
+                <option key={f.id} value={f.id}>
+                  {f.name} ({f.city})
+                </option>
+              ))}
+            </select>
+            {errors.facilityId && (
+              <span className="error-message">
+                <AlertCircle size={12} /> {errors.facilityId}
+              </span>
+            )}
+          </div>
+
           <div className="form-grid-2col">
-            {/* Blood Group */}
             <div className="form-field">
               <label htmlFor="field-blood-group" className="field-label">
                 ABO / Rh Blood Group <span className="text-required">*</span>
@@ -186,7 +204,6 @@ export const AddBloodBatchModal: React.FC<AddBloodBatchModalProps> = ({
               </select>
             </div>
 
-            {/* Blood Component Type */}
             <div className="form-field">
               <label htmlFor="field-component" className="field-label">
                 Blood Component <span className="text-required">*</span>
@@ -194,19 +211,18 @@ export const AddBloodBatchModal: React.FC<AddBloodBatchModalProps> = ({
               <select
                 id="field-component"
                 className="field-select"
-                value={componentCode}
-                onChange={(e) => setComponentCode(e.target.value)}
+                value={componentId}
+                onChange={(e) => setComponentId(e.target.value)}
               >
-                {STANDARD_BLOOD_COMPONENTS.map((comp) => (
-                  <option key={comp.code} value={comp.code}>
-                    {comp.name} ({comp.code}) — {comp.storageTempCelsius}
+                {components.map((comp) => (
+                  <option key={comp.id} value={comp.id}>
+                    {comp.name} ({comp.code})
                   </option>
                 ))}
               </select>
             </div>
           </div>
 
-          {/* Component Info Strip */}
           {selectedCompObj && (
             <div className="component-spec-banner">
               <span className="spec-item">
@@ -219,7 +235,6 @@ export const AddBloodBatchModal: React.FC<AddBloodBatchModalProps> = ({
           )}
 
           <div className="form-grid-2col">
-            {/* Batch ID */}
             <div className="form-field">
               <label htmlFor="field-batch-number" className="field-label">
                 Batch / Donation ID <span className="text-required">*</span>
@@ -239,19 +254,17 @@ export const AddBloodBatchModal: React.FC<AddBloodBatchModalProps> = ({
               )}
             </div>
 
-            {/* Total Units */}
             <div className="form-field">
               <label htmlFor="field-units" className="field-label">
-                Available Units <span className="text-required">*</span>
+                Total Units <span className="text-required">*</span>
               </label>
               <input
                 id="field-units"
                 type="number"
                 min="1"
-                step="1"
-                className={`field-input font-mono ${errors.totalUnits ? 'field-error' : ''}`}
+                className={`field-input ${errors.totalUnits ? 'field-error' : ''}`}
                 value={totalUnits}
-                onChange={(e) => setTotalUnits(parseInt(e.target.value, 10) || 0)}
+                onChange={(e) => setTotalUnits(Number(e.target.value))}
               />
               {errors.totalUnits && (
                 <span className="error-message">
@@ -262,7 +275,6 @@ export const AddBloodBatchModal: React.FC<AddBloodBatchModalProps> = ({
           </div>
 
           <div className="form-grid-2col">
-            {/* Collection Date */}
             <div className="form-field">
               <label htmlFor="field-collection-date" className="field-label">
                 Collection Date <span className="text-required">*</span>
@@ -270,7 +282,7 @@ export const AddBloodBatchModal: React.FC<AddBloodBatchModalProps> = ({
               <input
                 id="field-collection-date"
                 type="date"
-                className={`field-input font-mono ${errors.collectionDate ? 'field-error' : ''}`}
+                className={`field-input ${errors.collectionDate ? 'field-error' : ''}`}
                 value={collectionDate}
                 onChange={(e) => setCollectionDate(e.target.value)}
               />
@@ -281,7 +293,6 @@ export const AddBloodBatchModal: React.FC<AddBloodBatchModalProps> = ({
               )}
             </div>
 
-            {/* Expiry Date */}
             <div className="form-field">
               <label htmlFor="field-expiry-date" className="field-label">
                 Expiry Date <span className="text-required">*</span>
@@ -289,7 +300,7 @@ export const AddBloodBatchModal: React.FC<AddBloodBatchModalProps> = ({
               <input
                 id="field-expiry-date"
                 type="date"
-                className={`field-input font-mono ${errors.expiryDate ? 'field-error' : ''}`}
+                className={`field-input ${errors.expiryDate ? 'field-error' : ''}`}
                 value={expiryDate}
                 onChange={(e) => setExpiryDate(e.target.value)}
               />
@@ -301,18 +312,17 @@ export const AddBloodBatchModal: React.FC<AddBloodBatchModalProps> = ({
             </div>
           </div>
 
-          {/* Storage Location */}
           <div className="form-field">
-            <label htmlFor="field-storage" className="field-label">
+            <label htmlFor="field-storage-location" className="field-label">
               Storage Location <span className="text-required">*</span>
             </label>
             <input
-              id="field-storage"
+              id="field-storage-location"
               type="text"
               className={`field-input ${errors.storageLocation ? 'field-error' : ''}`}
               value={storageLocation}
               onChange={(e) => setStorageLocation(e.target.value)}
-              placeholder="e.g. Cold Vault 1 — Shelf A-02 or Platelet Agitator PA-01"
+              placeholder="e.g. Cold Vault 1 — Shelf A-01"
             />
             {errors.storageLocation && (
               <span className="error-message">
@@ -321,36 +331,13 @@ export const AddBloodBatchModal: React.FC<AddBloodBatchModalProps> = ({
             )}
           </div>
 
-          {/* Clinical Notes */}
-          <div className="form-field">
-            <label htmlFor="field-notes" className="field-label">
-              Clinical / Storage Notes <span className="text-optional">(Optional)</span>
-            </label>
-            <input
-              id="field-notes"
-              type="text"
-              className="field-input"
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              placeholder="e.g. Mobile drive batch, trauma reserved, cross-match notes..."
-            />
-          </div>
-
-          {/* Modal Footer Controls */}
           <div className="modal-footer">
-            <button
-              type="button"
-              className="btn-modal-cancel"
-              onClick={onClose}
-            >
+            <button type="button" className="btn-modal-cancel" onClick={onClose} disabled={submitting}>
               Cancel
             </button>
-            <button
-              type="submit"
-              className="btn-modal-submit"
-            >
+            <button type="submit" className="btn-primary-action" disabled={submitting}>
               <Check size={16} />
-              <span>Save Blood Unit</span>
+              <span>{submitting ? 'Saving Batch...' : 'Save Blood Batch'}</span>
             </button>
           </div>
         </form>

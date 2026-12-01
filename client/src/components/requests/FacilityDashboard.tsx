@@ -9,7 +9,7 @@ import {
   RequestRecord,
   RequestStatus,
 } from '../../types/api';
-import { StatusBadge, UrgencyBadge } from '../StatusBadge';
+import { RequestStatusBadge as StatusBadge, UrgencyBadge } from '../common/StatusBadge';
 
 interface FacilityDashboardProps {
   user: AuthUser;
@@ -23,6 +23,10 @@ export const FacilityDashboard: React.FC<FacilityDashboardProps> = ({ user }) =>
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [actionMsg, setActionMsg] = useState<string | null>(null);
+
+  // Reject modal state
+  const [rejectingReq, setRejectingReq] = useState<RequestRecord | null>(null);
+  const [rejectReason, setRejectReason] = useState('Insufficient stock available at this time');
 
   // Fulfilment panel state
   const [fulfillingReq, setFulfillingReq] = useState<RequestRecord | null>(null);
@@ -86,10 +90,16 @@ export const FacilityDashboard: React.FC<FacilityDashboardProps> = ({ user }) =>
     }
   };
 
-  const handleReject = async (req: RequestRecord) => {
-    const reason = window.prompt(`Enter rejection reason for ${req.requestNumber}:`, 'Insufficient stock');
-    if (reason === null) return;
-    if (reason.trim().length < 3) {
+  const openRejectModal = (req: RequestRecord) => {
+    setRejectingReq(req);
+    setRejectReason('Insufficient stock available at this time');
+    setError(null);
+  };
+
+  const handleConfirmReject = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!rejectingReq) return;
+    if (rejectReason.trim().length < 3) {
       setError('Rejection reason must be at least 3 characters.');
       return;
     }
@@ -97,9 +107,10 @@ export const FacilityDashboard: React.FC<FacilityDashboardProps> = ({ user }) =>
     setError(null);
     setActionMsg(null);
     try {
-      const updated = await apiClient.rejectRequest(req.id, reason.trim());
-      setRequests((prev) => prev.map((r) => (r.id === req.id ? updated : r)));
-      setActionMsg(`Request ${req.requestNumber} rejected.`);
+      const updated = await apiClient.rejectRequest(rejectingReq.id, rejectReason.trim());
+      setRequests((prev) => prev.map((r) => (r.id === rejectingReq.id ? updated : r)));
+      setActionMsg(`Request ${rejectingReq.requestNumber} rejected.`);
+      setRejectingReq(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to reject request');
     }
@@ -277,7 +288,7 @@ export const FacilityDashboard: React.FC<FacilityDashboardProps> = ({ user }) =>
                             <button
                               type="button"
                               className="btn-danger btn-xs"
-                              onClick={() => void handleReject(req)}
+                              onClick={() => openRejectModal(req)}
                             >
                               <X size={13} />
                               Reject
@@ -391,6 +402,40 @@ export const FacilityDashboard: React.FC<FacilityDashboardProps> = ({ user }) =>
               </button>
             </div>
           </form>
+        </div>
+      )}
+
+      {rejectingReq && (
+        <div className="modal-backdrop" onClick={() => setRejectingReq(null)} role="dialog" aria-modal="true">
+          <div className="modal-dialog modal-dialog-detail" style={{ maxWidth: '460px' }} onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <div>
+                <h3 className="modal-title">Reject Request {rejectingReq.requestNumber}</h3>
+                <p className="modal-subtitle">Provide a clinical or stock reason for rejection</p>
+              </div>
+            </div>
+            <form onSubmit={handleConfirmReject} className="modal-form">
+              <div className="form-field">
+                <label htmlFor="reject-reason-input" className="field-label">Rejection Reason *</label>
+                <input
+                  id="reject-reason-input"
+                  type="text"
+                  className="field-input"
+                  value={rejectReason}
+                  onChange={(e) => setRejectReason(e.target.value)}
+                  required
+                />
+              </div>
+              <div className="modal-footer">
+                <button type="button" className="btn-modal-cancel" onClick={() => setRejectingReq(null)}>
+                  Cancel
+                </button>
+                <button type="submit" className="btn-danger-action">
+                  Confirm Rejection
+                </button>
+              </div>
+            </form>
+          </div>
         </div>
       )}
     </section>

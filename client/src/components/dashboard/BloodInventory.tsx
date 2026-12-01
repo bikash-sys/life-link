@@ -1,5 +1,6 @@
 import React from 'react';
-import { Droplet, AlertCircle } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Droplet, AlertCircle, ArrowRight } from 'lucide-react';
 import { BloodGroupSummary } from '../../types';
 import { StatusBadge } from '../common/StatusBadge';
 
@@ -31,6 +32,10 @@ export const BloodInventory: React.FC<BloodInventoryProps> = ({ items }) => {
             </span>
           )}
           <span className="text-muted-tag">8 Groups Monitored</span>
+          <Link to="/blood-inventory" className="section-action-link">
+            <span>Manage Batches</span>
+            <ArrowRight size={14} />
+          </Link>
         </div>
       </div>
 

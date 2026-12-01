@@ -6,6 +6,7 @@ import { AuthUser } from '../types/api';
 interface AuthContextType {
   user: UserProfile | null;
   isAuthenticated: boolean;
+  isLoading: boolean;
   login: (email: string, password: string) => Promise<UserProfile>;
   register: (payload: { fullName: string; email: string; phone: string; password: string }) => Promise<UserProfile>;
   registerHospital: (payload: {
@@ -16,6 +17,8 @@ interface AuthContextType {
     address: string;
     password: string;
   }) => Promise<{ message: string; hospital: AuthUser }>;
+  refreshProfile: () => Promise<UserProfile | null>;
+  updateLocalUser: (updatedAuthUser: AuthUser) => void;
   logout: () => void;
 }
 
@@ -28,7 +31,9 @@ function mapAuthUserToProfile(u: AuthUser): UserProfile {
     id: u.id,
     name: u.fullName || u.hospitalName || u.email,
     email: u.email,
+    phone: u.phone || '',
     role: u.role,
+    facilityId: u.facilityId || null,
     facilityName: u.hospitalName || 'LifeLink Network Center',
     facilityCity: 'Metropolis',
     hospitalName: u.hospitalName || null,
@@ -51,6 +56,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     }
     return null;
   });
+  const [isLoading, setIsLoading] = useState<boolean>(() => Boolean(getStoredToken()));
 
   useEffect(() => {
     if (user) {
@@ -64,6 +70,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   useEffect(() => {
     const token = getStoredToken();
     if (token) {
+      setIsLoading(true);
       apiClient.getMe()
         .then((me) => {
           setUser(mapAuthUserToProfile(me));
@@ -72,9 +79,27 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
           // If token expired or invalid, clear stored credentials
           setStoredToken(null);
           setUser(null);
+        })
+        .finally(() => {
+          setIsLoading(false);
         });
+    } else {
+      setIsLoading(false);
     }
   }, []);
+
+  const refreshProfile = async (): Promise<UserProfile | null> => {
+    const token = getStoredToken();
+    if (!token) return null;
+    const me = await apiClient.getMe();
+    const profile = mapAuthUserToProfile(me);
+    setUser(profile);
+    return profile;
+  };
+
+  const updateLocalUser = (updatedAuthUser: AuthUser) => {
+    setUser(mapAuthUserToProfile(updatedAuthUser));
+  };
 
   const login = async (email: string, password: string): Promise<UserProfile> => {
     const res = await apiClient.login(email, password);
@@ -119,9 +144,12 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       value={{
         user,
         isAuthenticated: !!user,
+        isLoading,
         login,
         register,
         registerHospital,
+        refreshProfile,
+        updateLocalUser,
         logout,
       }}
     >

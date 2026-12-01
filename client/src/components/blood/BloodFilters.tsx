@@ -1,6 +1,9 @@
 import React from 'react';
 import { Search, RotateCcw } from 'lucide-react';
 import { BloodGroup, InventoryHealthStatus } from '../../types';
+import { BloodComponent } from '../../types/api';
+
+export type BloodSortOption = 'expiry_asc' | 'expiry_desc' | 'units_desc' | 'units_asc';
 
 interface BloodFiltersProps {
   selectedGroup: BloodGroup | 'ALL';
@@ -9,6 +12,9 @@ interface BloodFiltersProps {
   onSelectStatus: (status: InventoryHealthStatus | 'ALL') => void;
   selectedComponent: string;
   onSelectComponent: (componentCode: string) => void;
+  sortBy: BloodSortOption;
+  onSortChange: (sort: BloodSortOption) => void;
+  components: BloodComponent[];
   searchQuery: string;
   onSearchChange: (query: string) => void;
   onReset: () => void;
@@ -25,6 +31,9 @@ export const BloodFilters: React.FC<BloodFiltersProps> = ({
   onSelectStatus,
   selectedComponent,
   onSelectComponent,
+  sortBy,
+  onSortChange,
+  components,
   searchQuery,
   onSearchChange,
   onReset,
@@ -33,14 +42,13 @@ export const BloodFilters: React.FC<BloodFiltersProps> = ({
 }) => {
   return (
     <div className="blood-filter-panel" aria-label="Blood inventory filters">
-      {/* Top Row: Search and Dropdown Controls */}
       <div className="filter-controls-row">
         <div className="filter-search-wrapper">
           <Search size={16} className="filter-search-icon" aria-hidden="true" />
           <input
             type="text"
             className="filter-search-input"
-            placeholder="Search by batch ID (e.g. BLD-2026), blood group, component or location..."
+            placeholder="Search by batch ID, blood group, component, facility or location..."
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
             aria-label="Search blood batches"
@@ -48,7 +56,6 @@ export const BloodFilters: React.FC<BloodFiltersProps> = ({
         </div>
 
         <div className="filter-select-group">
-          {/* Component Dropdown */}
           <div className="filter-select-item">
             <label htmlFor="component-filter" className="filter-control-label">
               Component:
@@ -60,15 +67,14 @@ export const BloodFilters: React.FC<BloodFiltersProps> = ({
               onChange={(e) => onSelectComponent(e.target.value)}
             >
               <option value="ALL">All Components</option>
-              <option value="PRBC">Packed Red Blood Cells (PRBC)</option>
-              <option value="WB">Whole Blood (WB)</option>
-              <option value="PLT">Platelet Concentrate (PLT)</option>
-              <option value="FFP">Fresh Frozen Plasma (FFP)</option>
-              <option value="CRYO">Cryoprecipitate (CRYO)</option>
+              {components.map((c) => (
+                <option key={c.id} value={c.code}>
+                  {c.name} ({c.code})
+                </option>
+              ))}
             </select>
           </div>
 
-          {/* Status Dropdown */}
           <div className="filter-select-item">
             <label htmlFor="status-filter" className="filter-control-label">
               Stock Status:
@@ -86,7 +92,23 @@ export const BloodFilters: React.FC<BloodFiltersProps> = ({
             </select>
           </div>
 
-          {/* Reset Filters Action */}
+          <div className="filter-select-item">
+            <label htmlFor="blood-sort-filter" className="filter-control-label">
+              Sort By:
+            </label>
+            <select
+              id="blood-sort-filter"
+              className="filter-select"
+              value={sortBy}
+              onChange={(e) => onSortChange(e.target.value as BloodSortOption)}
+            >
+              <option value="expiry_asc">Expiry (Earliest First)</option>
+              <option value="expiry_desc">Expiry (Latest First)</option>
+              <option value="units_desc">Units (High to Low)</option>
+              <option value="units_asc">Units (Low to High)</option>
+            </select>
+          </div>
+
           {isFiltered && (
             <button
               type="button"
@@ -101,7 +123,6 @@ export const BloodFilters: React.FC<BloodFiltersProps> = ({
         </div>
       </div>
 
-      {/* Bottom Row: Quick ABO/Rh Blood Group Selector Chips */}
       <div className="blood-group-chips-row">
         <span className="chips-label">Blood Group:</span>
         <div className="chips-container" role="radiogroup" aria-label="ABO / Rh blood group filter">
@@ -114,24 +135,18 @@ export const BloodFilters: React.FC<BloodFiltersProps> = ({
           >
             All Groups
           </button>
-          {BLOOD_GROUPS.map((grp) => {
-            const isCriticalGrp = grp === 'O-' || grp === 'AB-';
-            return (
-              <button
-                key={grp}
-                type="button"
-                className={`group-chip ${selectedGroup === grp ? 'group-chip-active' : ''} ${
-                  isCriticalGrp ? 'chip-critical-indicator' : ''
-                }`}
-                onClick={() => onSelectGroup(grp)}
-                aria-checked={selectedGroup === grp}
-                role="radio"
-              >
-                <span>{grp}</span>
-                {isCriticalGrp && <span className="chip-crit-dot" title="Critical threshold group" />}
-              </button>
-            );
-          })}
+          {BLOOD_GROUPS.map((grp) => (
+            <button
+              key={grp}
+              type="button"
+              className={`group-chip ${selectedGroup === grp ? 'group-chip-active' : ''}`}
+              onClick={() => onSelectGroup(grp)}
+              aria-checked={selectedGroup === grp}
+              role="radio"
+            >
+              <span>{grp}</span>
+            </button>
+          ))}
         </div>
         <span className="filter-results-count">
           Showing <strong>{totalFilteredCount}</strong> matching {totalFilteredCount === 1 ? 'batch' : 'batches'}

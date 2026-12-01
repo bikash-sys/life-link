@@ -80,7 +80,9 @@ export interface UserProfile {
   id: string;
   name: string;
   email: string;
+  phone?: string;
   role: 'USER' | 'HOSPITAL' | 'ADMIN' | 'FACILITY_STAFF' | 'FACILITY_ADMIN' | 'PHARMACIST' | 'VOLUNTEER';
+  facilityId?: string | null;
   facilityName?: string;
   facilityCity?: string;
   hospitalName?: string | null;

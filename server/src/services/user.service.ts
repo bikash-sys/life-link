@@ -1,6 +1,6 @@
 import { IUserRepository, SafeUser, UserRecord, HospitalApprovalStatus, UserStats } from '../types/user.types.js';
 import { userRepository } from '../repositories/user.repository.js';
-import { RegisterInput, LoginInput, RegisterHospitalInput } from '../validators/auth.validator.js';
+import { RegisterInput, LoginInput, RegisterHospitalInput, UpdateProfileInput } from '../validators/auth.validator.js';
 import { hashPassword, verifyPassword } from '../utils/password.util.js';
 import { signToken } from '../utils/jwt.util.js';
 import {
@@ -294,6 +294,50 @@ export class UserService {
       throw new NotFoundError('User profile not found');
     }
     return this.toSafeUser(user);
+  }
+
+  /**
+   * Updates editable account profile fields without permitting role or status changes.
+   */
+  public async updateUserProfile(
+    userId: string,
+    updates: UpdateProfileInput
+  ): Promise<SafeUser> {
+    const existing = await this.userRepo.findById(userId);
+    if (!existing) {
+      throw new NotFoundError('User account not found');
+    }
+
+    const updated = await this.userRepo.update(userId, {
+      ...(updates.fullName !== undefined ? { fullName: updates.fullName } : {}),
+      ...(updates.phone !== undefined ? { phone: updates.phone } : {}),
+      ...(updates.contactPerson !== undefined ? { contactPerson: updates.contactPerson } : {}),
+      ...(updates.address !== undefined ? { address: updates.address } : {}),
+    });
+
+    return this.toSafeUser(updated);
+  }
+
+  /**
+   * Verifies the current password and updates to a new securely hashed password.
+   */
+  public async changePassword(
+    userId: string,
+    currentPassword: string,
+    newPassword: string
+  ): Promise<void> {
+    const existing = await this.userRepo.findById(userId);
+    if (!existing) {
+      throw new NotFoundError('User account not found');
+    }
+
+    const isCurrentValid = verifyPassword(currentPassword, existing.passwordHash);
+    if (!isCurrentValid) {
+      throw new UnauthorizedError('Current password is incorrect');
+    }
+
+    const newHash = hashPassword(newPassword);
+    await this.userRepo.update(userId, { passwordHash: newHash });
   }
 
   /**

@@ -104,9 +104,15 @@ export class FacilityService {
       }
     }
 
+    if (actor?.role === 'HOSPITAL' && actor.approvalStatus && actor.approvalStatus !== 'APPROVED') {
+      throw new ForbiddenError(
+        'Your hospital account must be approved before registering a facility'
+      );
+    }
+
     const managerUserId =
       data.managerUserId ??
-      (actor?.role === 'FACILITY_STAFF' ? actor.id : null);
+      (actor?.role === 'FACILITY_STAFF' || actor?.role === 'HOSPITAL' ? actor.id : null);
 
     if (FacilityService.isPostgres()) {
       const prisma = getPrismaClient();
@@ -318,7 +324,13 @@ export class FacilityService {
       );
     }
 
-    if (actor.role === 'FACILITY_STAFF') {
+    if (actor.role === 'HOSPITAL' && actor.approvalStatus && actor.approvalStatus !== 'APPROVED') {
+      throw new ForbiddenError(
+        'Unapproved hospital accounts cannot modify facility records'
+      );
+    }
+
+    if (actor.role === 'FACILITY_STAFF' || actor.role === 'HOSPITAL') {
       // Facility staff can ONLY modify their own assigned facility
       const managesFacility =
         actor.facilityId === existing.id || existing.managerUserId === actor.id;

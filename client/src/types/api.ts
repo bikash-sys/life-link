@@ -60,8 +60,12 @@ export interface Facility {
   address: string;
   city: string;
   state: string;
+  postalCode?: string | null;
   contactPhone: string;
+  contactEmail?: string | null;
   isVerified: boolean;
+  managerUserId?: string | null;
+  createdAt?: string;
 }
 
 export interface BloodComponent {
@@ -70,6 +74,7 @@ export interface BloodComponent {
   name: string;
   defaultShelfLifeDays: number;
   storageTempCelsius: string;
+  description?: string | null;
 }
 
 export interface Medicine {
@@ -78,18 +83,25 @@ export interface Medicine {
   genericName: string;
   dosageForm: string;
   strength: string;
+  manufacturer?: string | null;
+  category?: string | null;
+  description?: string | null;
 }
 
 export interface BloodInventoryBatch {
   id: string;
   facilityId: string;
+  facilityName?: string;
+  facilityCity?: string;
   componentId: string;
   bloodGroup: BloodGroup;
   batchNumber: string;
   totalUnits: number;
   reservedUnits: number;
   availableUnits: number;
+  collectionDate?: string;
   expiryDate: string;
+  storageLocation?: string | null;
   status: string;
   component?: BloodComponent;
 }
@@ -97,12 +109,15 @@ export interface BloodInventoryBatch {
 export interface MedicineInventoryBatch {
   id: string;
   facilityId: string;
+  facilityName?: string;
+  facilityCity?: string;
   medicineId: string;
   batchNumber: string;
   totalUnits: number;
   reservedUnits: number;
   availableUnits: number;
   expiryDate: string;
+  storageLocation?: string | null;
   status: string;
   medicine?: Medicine;
 }
@@ -215,5 +230,49 @@ export interface RequestRecord {
   items: RequestItem[];
   statusHistory?: RequestStatusHistory[];
   transactions?: RequestTransaction[];
+}
+
+export interface ActivityFeedItem {
+  id: string;
+  category: 'BLOOD' | 'MEDICINE' | 'REQUEST' | 'FACILITY';
+  type: 'blood' | 'medicine' | 'donation' | 'alert' | 'transfer';
+  action: string;
+  title: string;
+  detail: string;
+  timestamp: string;
+  actorName: string;
+  createdAt: string;
+}
+
+export interface DashboardSummary {
+  metrics: {
+    totalBloodUnits: number;
+    totalBloodBatches: number;
+    criticalBloodGroupsCount: number;
+    expiringBloodBatchesCount: number;
+    totalMedicineUnits: number;
+    totalMedicineBatches: number;
+    lowStockMedicinesCount: number;
+    activeRequestsCount: number;
+    totalFacilitiesCount: number;
+    verifiedFacilitiesCount: number;
+  };
+  bloodGroups: Array<{
+    bloodGroup: BloodGroup;
+    units: number;
+    status: 'Healthy' | 'Low' | 'Critical';
+    minThreshold: number;
+  }>;
+  medicineOverview: Array<{
+    id: string;
+    name: string;
+    category: string;
+    dosageForm: string;
+    availableQuantity: number;
+    unit: string;
+    expiry: string;
+    status: 'Available' | 'Low' | 'Critical' | 'Out of Stock';
+    facility: string;
+  }>;
 }
 

@@ -1,4 +1,6 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { RefreshCw, AlertTriangle } from 'lucide-react';
 import { Sidebar } from '../components/layout/Sidebar';
 import { Header } from '../components/layout/Header';
 import { StatCard } from '../components/dashboard/StatCard';
@@ -6,54 +8,96 @@ import { BloodInventory } from '../components/dashboard/BloodInventory';
 import { MedicineInventory } from '../components/dashboard/MedicineInventory';
 import { RecentActivity } from '../components/dashboard/RecentActivity';
 import { MedicalNotice } from '../components/common/MedicalNotice';
-import {
-  MOCK_DASHBOARD_STATS,
-  MOCK_BLOOD_INVENTORY,
-  MOCK_MEDICINE_INVENTORY,
-  MOCK_RECENT_ACTIVITY,
-} from '../mock/mockData';
+import { apiClient } from '../api/client';
+import { DashboardStat, BloodGroupSummary, MedicineItem, RecentActivityItem } from '../types';
+import { DashboardSummary } from '../types/api';
 
 export const DashboardPage: React.FC = () => {
+  const navigate = useNavigate();
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [activeNav, setActiveNav] = useState('dashboard');
-  const [navNotification, setNavNotification] = useState<string | null>(null);
 
-  const handleNavSelect = (navId: string) => {
-    setActiveNav(navId);
+  const [summary, setSummary] = useState<DashboardSummary | null>(null);
+  const [activities, setActivities] = useState<RecentActivityItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-    if (navId === 'dashboard') {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-      setNavNotification(null);
-    } else if (navId === 'blood-inventory') {
-      const element = document.getElementById('blood-inventory-title');
-      element?.scrollIntoView({ behavior: 'smooth' });
-      setNavNotification('Viewing Blood Inventory Preview. Full inventory management coming in next stage.');
-    } else if (navId === 'medicine-inventory') {
-      const element = document.getElementById('medicine-inventory-title');
-      element?.scrollIntoView({ behavior: 'smooth' });
-      setNavNotification('Viewing Medicine Inventory Preview. Full catalog management coming in next stage.');
-    } else if (navId === 'activity-logs') {
-      const element = document.getElementById('recent-activity-title');
-      element?.scrollIntoView({ behavior: 'smooth' });
-      setNavNotification('Viewing Audit Stream Preview. Full activity logs coming in next stage.');
-    } else {
-      setNavNotification(
-        `Navigation to "${navId.replace('-', ' ').toUpperCase()}" registered. Detailed module will be activated in upcoming development phases.`,
+  const loadDashboard = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const [summaryData, activityData] = await Promise.all([
+        apiClient.getDashboardSummary(),
+        apiClient.listActivities({ limit: 5 }),
+      ]);
+      setSummary(summaryData);
+      setActivities(
+        activityData.map((item) => ({
+          id: item.id,
+          title: item.title,
+          timestamp: item.timestamp,
+          type: item.type,
+          detail: item.detail,
+        }))
       );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to load dashboard summary from backend.');
+    } finally {
+      setLoading(false);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    void loadDashboard();
+  }, [loadDashboard]);
+
+  const metrics = summary?.metrics;
+
+  const statCards: DashboardStat[] = [
+    {
+      id: 'total-blood-units',
+      label: 'Total Blood Units',
+      value: `${(metrics?.totalBloodUnits ?? 0).toLocaleString()} Units`,
+      subtext: `Across ${metrics?.totalBloodBatches ?? 0} active batches`,
+      badgeText: metrics && metrics.expiringBloodBatchesCount > 0 ? `${metrics.expiringBloodBatchesCount} expiring soon` : 'Live Stock',
+      badgeType: metrics && metrics.expiringBloodBatchesCount > 0 ? 'warning' : 'neutral',
+    },
+    {
+      id: 'critical-blood-groups',
+      label: 'Critical Blood Groups',
+      value: `${metrics?.criticalBloodGroupsCount ?? 0} Groups`,
+      subtext: 'Below minimum safe reserve',
+      badgeText: metrics && metrics.criticalBloodGroupsCount > 0 ? 'Urgent Need' : 'Stable',
+      badgeType: metrics && metrics.criticalBloodGroupsCount > 0 ? 'critical' : 'success',
+    },
+    {
+      id: 'medicines-available',
+      label: 'Medicines Available',
+      value: `${(metrics?.totalMedicineUnits ?? 0).toLocaleString()} Items`,
+      subtext: `${metrics?.lowStockMedicinesCount ?? 0} batch(es) low in stock`,
+      badgeText: metrics && metrics.lowStockMedicinesCount > 0 ? 'Low Alerts' : 'Stocked',
+      badgeType: metrics && metrics.lowStockMedicinesCount > 0 ? 'warning' : 'success',
+    },
+    {
+      id: 'active-requests',
+      label: 'Active Requests',
+      value: `${metrics?.activeRequestsCount ?? 0} Requests`,
+      subtext: `${metrics?.verifiedFacilitiesCount ?? 0} verified facilities online`,
+      badgeText: 'Open Queue',
+      badgeType: metrics && metrics.activeRequestsCount > 0 ? 'warning' : 'neutral',
+    },
+  ];
+
+  const bloodGroups: BloodGroupSummary[] = summary?.bloodGroups || [];
+  const medicines: MedicineItem[] = summary?.medicineOverview || [];
 
   return (
     <div className="dashboard-layout">
-      {/* Sidebar Navigation */}
       <Sidebar
         isOpen={sidebarOpen}
         onClose={() => setSidebarOpen(false)}
-        activeNav={activeNav}
-        onSelectNav={handleNavSelect}
+        activeNav="dashboard"
       />
 
-      {/* Main Content Area */}
       <div className="dashboard-main-wrapper">
         <Header
           onToggleSidebar={() => setSidebarOpen(!sidebarOpen)}
@@ -62,50 +106,81 @@ export const DashboardPage: React.FC = () => {
         />
 
         <main className="dashboard-content-area">
-          {/* Medical Legal and Clinical Notice */}
           <div className="notice-container">
             <MedicalNotice />
           </div>
 
-          {/* Navigation Feedback Toast / Banner */}
-          {navNotification && (
-            <div className="nav-info-banner" role="status">
-              <span>{navNotification}</span>
+          {error && (
+            <div className="admin-alert-banner alert-danger" role="alert" style={{ justifyContent: 'space-between' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                <AlertTriangle size={18} />
+                <span>{error}</span>
+              </div>
               <button
                 type="button"
-                className="banner-close-btn"
-                onClick={() => setNavNotification(null)}
-                aria-label="Dismiss notification"
+                className="btn-secondary btn-sm"
+                onClick={() => void loadDashboard()}
               >
-                ✕
+                <RefreshCw size={14} />
+                <span>Retry</span>
               </button>
             </div>
           )}
 
+          {/* Quick Toolbar */}
+          <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '0.75rem' }}>
+            <button
+              type="button"
+              className="btn-secondary btn-sm"
+              onClick={() => void loadDashboard()}
+              disabled={loading}
+            >
+              <RefreshCw size={14} />
+              <span>{loading ? 'Refreshing...' : 'Refresh Overview'}</span>
+            </button>
+          </div>
+
           {/* 4 Summary Metric Cards */}
           <section className="stats-grid-container" aria-label="Key Inventory Metrics">
-            {MOCK_DASHBOARD_STATS.map((stat) => (
-              <StatCard key={stat.id} stat={stat} />
-            ))}
+            {statCards.map((stat) => {
+              const target =
+                stat.id === 'total-blood-units' || stat.id === 'critical-blood-groups'
+                  ? '/blood-inventory'
+                  : stat.id === 'medicines-available'
+                  ? '/medicine-inventory'
+                  : '/requests';
+              return (
+                <StatCard
+                  key={stat.id}
+                  stat={stat}
+                  onClick={() => navigate(target)}
+                />
+              );
+            })}
           </section>
 
-          {/* Blood Inventory Section */}
-          <div className="dashboard-grid-row">
-            <BloodInventory items={MOCK_BLOOD_INVENTORY} />
-          </div>
+          {loading && !summary ? (
+            <div className="dashboard-section" style={{ textAlign: 'center', padding: '2rem', color: '#64748b' }}>
+              Loading live inventory and requisition summary...
+            </div>
+          ) : (
+            <>
+              <div className="dashboard-grid-row">
+                <BloodInventory items={bloodGroups} />
+              </div>
 
-          {/* Two-Column Responsive Section: Medicine Inventory & Recent Activity */}
-          <div className="dashboard-split-grid">
-            <div className="split-grid-primary">
-              <MedicineInventory medicines={MOCK_MEDICINE_INVENTORY} />
-            </div>
-            <div className="split-grid-secondary">
-              <RecentActivity activities={MOCK_RECENT_ACTIVITY} />
-            </div>
-          </div>
+              <div className="dashboard-split-grid">
+                <div className="split-grid-primary">
+                  <MedicineInventory medicines={medicines} />
+                </div>
+                <div className="split-grid-secondary">
+                  <RecentActivity activities={activities} />
+                </div>
+              </div>
+            </>
+          )}
         </main>
       </div>
     </div>
   );
 };
-

@@ -1,20 +1,25 @@
 import React from 'react';
-import { Eye, AlertTriangle } from 'lucide-react';
+import { Eye, Pencil, Trash2, AlertTriangle } from 'lucide-react';
 import { BloodBatchItem } from '../../types';
 import { StatusBadge } from '../common/StatusBadge';
 
 interface BloodBatchTableProps {
   batches: BloodBatchItem[];
+  canModify: boolean;
   onInspectBatch: (batch: BloodBatchItem) => void;
+  onEditBatch: (batch: BloodBatchItem) => void;
+  onDeleteBatch: (batch: BloodBatchItem) => void;
   onResetFilters: () => void;
 }
 
 export const BloodBatchTable: React.FC<BloodBatchTableProps> = ({
   batches,
+  canModify,
   onInspectBatch,
+  onEditBatch,
+  onDeleteBatch,
   onResetFilters,
 }) => {
-  // Empty State Check
   if (batches.length === 0) {
     return (
       <div className="table-empty-state" role="status">
@@ -36,9 +41,10 @@ export const BloodBatchTable: React.FC<BloodBatchTableProps> = ({
     );
   }
 
-  // Reference date for expiration highlighting (2026-11-16)
-  const today = new Date('2026-11-16');
-  const sevenDaysAhead = new Date('2026-11-23');
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const sevenDaysAhead = new Date(today);
+  sevenDaysAhead.setDate(sevenDaysAhead.getDate() + 7);
 
   return (
     <div className="table-responsive-wrapper">
@@ -59,12 +65,11 @@ export const BloodBatchTable: React.FC<BloodBatchTableProps> = ({
         <tbody>
           {batches.map((batch) => {
             const expDate = new Date(batch.expiryDate);
-            const isExpiringSoon = expDate >= today && expDate <= sevenDaysAhead;
-            const isExpired = expDate < today;
+            const isExpiringSoon = batch.status === 'AVAILABLE' && expDate >= today && expDate <= sevenDaysAhead;
+            const isExpired = batch.status === 'EXPIRED' || expDate < today;
 
             return (
               <tr key={batch.id} className="table-row batch-table-row">
-                {/* Batch ID */}
                 <td>
                   <div className="batch-id-cell">
                     <span className="batch-number font-mono">{batch.batchNumber}</span>
@@ -72,14 +77,12 @@ export const BloodBatchTable: React.FC<BloodBatchTableProps> = ({
                   </div>
                 </td>
 
-                {/* Blood Group */}
                 <td>
                   <span className={`blood-group-badge blood-group-${batch.bloodGroup.replace('+', 'pos').replace('-', 'neg')}`}>
                     {batch.bloodGroup}
                   </span>
                 </td>
 
-                {/* Component Type */}
                 <td>
                   <div className="component-cell">
                     <span className="component-primary-name">{batch.componentName}</span>
@@ -87,12 +90,10 @@ export const BloodBatchTable: React.FC<BloodBatchTableProps> = ({
                   </div>
                 </td>
 
-                {/* Collection Date */}
                 <td>
                   <span className="date-cell font-mono">{batch.collectionDate}</span>
                 </td>
 
-                {/* Expiry Date */}
                 <td>
                   <div className="expiry-cell-wrapper">
                     <span className={`date-cell font-mono ${isExpiringSoon ? 'date-expiring-soon' : ''} ${isExpired ? 'date-expired' : ''}`}>
@@ -103,10 +104,14 @@ export const BloodBatchTable: React.FC<BloodBatchTableProps> = ({
                         Expiring Soon
                       </span>
                     )}
+                    {isExpired && (
+                      <span className="expiry-alert-tag" title="Batch expired">
+                        Expired
+                      </span>
+                    )}
                   </div>
                 </td>
 
-                {/* Units */}
                 <td className="text-right">
                   <div className="quantity-cell">
                     <span className="quantity-val font-mono">
@@ -120,28 +125,50 @@ export const BloodBatchTable: React.FC<BloodBatchTableProps> = ({
                   </div>
                 </td>
 
-                {/* Storage Location */}
                 <td>
-                  <span className="storage-location-tag">{batch.storageLocation}</span>
+                  <span className="storage-location-tag">{batch.storageLocation || 'Cold Vault'}</span>
                 </td>
 
-                {/* Stock Status */}
                 <td>
-                  <StatusBadge status={batch.healthStatus} size="sm" />
+                  <StatusBadge status={isExpired ? 'Expired' : batch.healthStatus} size="sm" />
                 </td>
 
-                {/* Actions */}
                 <td className="text-center">
-                  <button
-                    type="button"
-                    className="btn-action-inspect"
-                    onClick={() => onInspectBatch(batch)}
-                    title={`Inspect batch ${batch.batchNumber} cold-chain & safety specs`}
-                    aria-label={`Inspect batch ${batch.batchNumber}`}
-                  >
-                    <Eye size={15} />
-                    <span>Inspect</span>
-                  </button>
+                  <div className="row-actions" style={{ justifyContent: 'center' }}>
+                    <button
+                      type="button"
+                      className="btn-action-inspect"
+                      onClick={() => onInspectBatch(batch)}
+                      title={`Inspect batch ${batch.batchNumber}`}
+                      aria-label={`Inspect batch ${batch.batchNumber}`}
+                    >
+                      <Eye size={14} />
+                      <span>Inspect</span>
+                    </button>
+                    {canModify && (
+                      <>
+                        <button
+                          type="button"
+                          className="btn-action-inspect"
+                          onClick={() => onEditBatch(batch)}
+                          title={`Edit stock for ${batch.batchNumber}`}
+                          aria-label={`Edit batch ${batch.batchNumber}`}
+                        >
+                          <Pencil size={14} />
+                          <span>Edit</span>
+                        </button>
+                        <button
+                          type="button"
+                          className="btn-danger btn-xs"
+                          onClick={() => onDeleteBatch(batch)}
+                          title={`Delete batch ${batch.batchNumber}`}
+                          aria-label={`Delete batch ${batch.batchNumber}`}
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </>
+                    )}
+                  </div>
                 </td>
               </tr>
             );

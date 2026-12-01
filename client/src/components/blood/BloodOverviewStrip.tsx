@@ -1,19 +1,15 @@
 import React from 'react';
 import { BloodBatchItem } from '../../types';
-import { BLOOD_GROUP_THRESHOLDS } from '../../mock/mockData';
+import { BLOOD_GROUP_THRESHOLDS } from '../../utils/inventoryConstants';
 
 interface BloodOverviewStripProps {
   batches: BloodBatchItem[];
 }
 
 export const BloodOverviewStrip: React.FC<BloodOverviewStripProps> = ({ batches }) => {
-  // Aggregate available units across all batches
   const totalAvailableUnits = batches.reduce((acc, b) => acc + b.availableUnits, 0);
-
-  // Total active batches
   const totalActiveBatches = batches.filter((b) => b.status === 'AVAILABLE').length;
 
-  // Calculate units per blood group to detect groups below safe reserve
   const groupTotals: Record<string, number> = {};
   batches.forEach((b) => {
     groupTotals[b.bloodGroup] = (groupTotals[b.bloodGroup] || 0) + b.availableUnits;
@@ -23,12 +19,14 @@ export const BloodOverviewStrip: React.FC<BloodOverviewStripProps> = ({ batches 
     .filter(([grp, threshold]) => (groupTotals[grp] || 0) < threshold)
     .map(([grp]) => grp);
 
-  // Batches expiring within 7 days from reference date (2026-11-16)
-  const referenceDate = new Date('2026-11-16');
-  const sevenDaysAhead = new Date('2026-11-23');
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const sevenDaysAhead = new Date(today);
+  sevenDaysAhead.setDate(sevenDaysAhead.getDate() + 7);
+
   const expiringSoonBatches = batches.filter((b) => {
     const exp = new Date(b.expiryDate);
-    return exp >= referenceDate && exp <= sevenDaysAhead;
+    return b.status === 'AVAILABLE' && exp >= today && exp <= sevenDaysAhead;
   });
 
   return (

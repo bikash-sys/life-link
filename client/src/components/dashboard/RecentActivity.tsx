@@ -1,4 +1,5 @@
 import React from 'react';
+import { Link } from 'react-router-dom';
 import {
   ScrollText,
   Droplet,
@@ -6,6 +7,7 @@ import {
   Heart,
   AlertTriangle,
   ArrowRightLeft,
+  ArrowRight,
   Clock,
 } from 'lucide-react';
 import { RecentActivityItem } from '../../types';
@@ -45,29 +47,38 @@ export const RecentActivity: React.FC<RecentActivityProps> = ({ activities }) =>
           </div>
         </div>
         <div className="section-meta-pill">
-          <span className="text-muted-tag">Last 5 facility events</span>
+          <Link to="/activity" className="section-action-link">
+            <span>Full Audit Log</span>
+            <ArrowRight size={14} />
+          </Link>
         </div>
       </div>
 
-      <div className="activity-timeline">
-        {activities.map((item) => (
-          <div key={item.id} className="activity-item">
-            <div className={`activity-icon-wrapper type-${item.type}`}>
-              {getActivityIcon(item.type)}
-            </div>
-            <div className="activity-content">
-              <div className="activity-main-line">
-                <span className="activity-title">{item.title}</span>
-                <span className="activity-timestamp">
-                  <Clock size={12} className="timestamp-clock-icon" />
-                  {item.timestamp}
-                </span>
+      {activities.length === 0 ? (
+        <div className="empty-state" style={{ padding: '1.5rem', textAlign: 'center', color: '#64748b' }}>
+          No recent inventory or requisition events recorded yet.
+        </div>
+      ) : (
+        <div className="activity-timeline">
+          {activities.map((item) => (
+            <div key={item.id} className="activity-item">
+              <div className={`activity-icon-wrapper type-${item.type}`}>
+                {getActivityIcon(item.type)}
               </div>
-              {item.detail && <p className="activity-detail">{item.detail}</p>}
+              <div className="activity-content">
+                <div className="activity-main-line">
+                  <span className="activity-title">{item.title}</span>
+                  <span className="activity-timestamp">
+                    <Clock size={12} className="timestamp-clock-icon" />
+                    {item.timestamp}
+                  </span>
+                </div>
+                {item.detail && <p className="activity-detail">{item.detail}</p>}
+              </div>
             </div>
-          </div>
-        ))}
-      </div>
+          ))}
+        </div>
+      )}
     </section>
   );
 };

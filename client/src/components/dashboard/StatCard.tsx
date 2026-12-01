@@ -4,9 +4,10 @@ import { DashboardStat } from '../../types';
 
 interface StatCardProps {
   stat: DashboardStat;
+  onClick?: () => void;
 }
 
-export const StatCard: React.FC<StatCardProps> = ({ stat }) => {
+export const StatCard: React.FC<StatCardProps> = ({ stat, onClick }) => {
   // Select appropriate icon based on stat ID
   const renderIcon = () => {
     switch (stat.id) {
@@ -26,7 +27,23 @@ export const StatCard: React.FC<StatCardProps> = ({ stat }) => {
   const badgeClass = `stat-badge badge-${stat.badgeType}`;
 
   return (
-    <div className="stat-card" data-testid={`stat-${stat.id}`}>
+    <div
+      className={`stat-card ${onClick ? 'stat-card-clickable' : ''}`}
+      data-testid={`stat-${stat.id}`}
+      onClick={onClick}
+      role={onClick ? 'button' : undefined}
+      tabIndex={onClick ? 0 : undefined}
+      onKeyDown={
+        onClick
+          ? (e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                onClick();
+              }
+            }
+          : undefined
+      }
+    >
       <div className="stat-card-top">
         <div className="stat-icon-wrapper">{renderIcon()}</div>
         <span className={badgeClass}>{stat.badgeText}</span>

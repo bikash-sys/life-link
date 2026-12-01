@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import {
   Activity,
   Lock,
@@ -531,6 +531,11 @@ export const LoginPage: React.FC = () => {
 
           <div className="login-footer-notice" style={{ marginTop: '1.5rem' }}>
             <MedicalNotice />
+            <div style={{ marginTop: '0.85rem', textAlign: 'center' }}>
+              <Link to="/dashboard" style={{ color: '#2563eb', fontSize: '0.84rem', fontWeight: 600, textDecoration: 'none' }}>
+                ← Return to Public Availability Dashboard
+              </Link>
+            </div>
           </div>
         </div>
 

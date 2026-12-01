@@ -22,6 +22,7 @@ import { getPrismaClient } from '../db/prisma.js';
 import { FacilityService } from './facility.service.js';
 import { InventoryService } from './inventory.service.js';
 import { BloodCompatibilityService } from './bloodCompatibility.service.js';
+import { activityEventBus } from '../utils/eventBus.js';
 
 const bloodGroupToPrisma: Record<BloodGroup, string> = {
   'A+': 'A_POS',
@@ -93,9 +94,39 @@ export class RequestService {
     return dateStr < today;
   }
 
+  public static getAllStatusHistory(): Array<RequestStatusHistoryRecord & { requestNumber?: string; requestType?: string; urgency?: string }> {
+    const all: Array<RequestStatusHistoryRecord & { requestNumber?: string; requestType?: string; urgency?: string }> = [];
+    for (const [reqId, list] of RequestService.statusHistoryStore.entries()) {
+      const req = RequestService.requestsStore.get(reqId);
+      for (const h of list) {
+        all.push({
+          ...h,
+          requestNumber: req?.requestNumber,
+          requestType: req?.requestType,
+          urgency: req?.urgency,
+        });
+      }
+    }
+    return all;
+  }
+
+  public static getActiveRequestsCountInMemory(): number {
+    const activeStatuses = ['PENDING', 'APPROVED', 'RESERVED', 'PARTIALLY_FULFILLED'];
+    let count = 0;
+    for (const r of RequestService.requestsStore.values()) {
+      if (activeStatuses.includes(r.status)) {
+        count++;
+      }
+    }
+    return count;
+  }
+
   private async verifyFacilityStaffAccess(facilityId: string, actor: AuthUser): Promise<void> {
     if (actor.role === 'ADMIN') return;
-    if (actor.role !== 'FACILITY_STAFF') {
+    if (actor.role === 'HOSPITAL' && actor.approvalStatus && actor.approvalStatus !== 'APPROVED') {
+      throw new ForbiddenError('Your hospital account must be approved before managing facility requests');
+    }
+    if (actor.role !== 'FACILITY_STAFF' && actor.role !== 'HOSPITAL') {
       throw new ForbiddenError('Only facility staff or administrators can perform this action');
     }
     const facility = await this.facilityService.getFacilityById(facilityId);
@@ -109,7 +140,10 @@ export class RequestService {
   private async verifyReadAccess(request: RequestRecord, actor: AuthUser): Promise<void> {
     if (actor.role === 'ADMIN') return;
     if (request.requesterId === actor.id) return;
-    if (actor.role === 'FACILITY_STAFF') {
+    if (actor.role === 'FACILITY_STAFF' || actor.role === 'HOSPITAL') {
+      if (actor.role === 'HOSPITAL' && actor.approvalStatus && actor.approvalStatus !== 'APPROVED') {
+        throw new ForbiddenError('Hospital account pending admin approval');
+      }
       if (actor.facilityId === request.facilityId) return;
       try {
         const facility = await this.facilityService.getFacilityById(request.facilityId);
@@ -341,7 +375,7 @@ export class RequestService {
 
     if (actor.role === 'USER') {
       effectiveRequesterId = actor.id;
-    } else if (actor.role === 'FACILITY_STAFF') {
+    } else if (actor.role === 'FACILITY_STAFF' || actor.role === 'HOSPITAL') {
       if (filters.scope === 'mine') {
         effectiveRequesterId = actor.id;
       } else if (filters.facilityId) {
@@ -359,7 +393,7 @@ export class RequestService {
       const prisma = getPrismaClient();
       const where: Record<string, unknown> = {};
 
-      if (actor.role === 'FACILITY_STAFF' && !effectiveRequesterId && !effectiveFacilityId) {
+      if ((actor.role === 'FACILITY_STAFF' || actor.role === 'HOSPITAL') && !effectiveRequesterId && !effectiveFacilityId) {
         where.OR = [
           { requesterId: actor.id },
           ...(actor.facilityId ? [{ facilityId: actor.facilityId }] : []),
@@ -415,7 +449,7 @@ export class RequestService {
 
     if (actor.role === 'USER') {
       items = items.filter((r) => r.requesterId === actor.id);
-    } else if (actor.role === 'FACILITY_STAFF') {
+    } else if (actor.role === 'FACILITY_STAFF' || actor.role === 'HOSPITAL') {
       if (effectiveRequesterId) {
         items = items.filter((r) => r.requesterId === effectiveRequesterId);
       } else if (effectiveFacilityId) {
@@ -685,6 +719,7 @@ export class RequestService {
     const history = RequestService.statusHistoryStore.get(existing.id) || [];
     history.push(historyEntry);
     RequestService.statusHistoryStore.set(existing.id, history);
+    activityEventBus.emit('domain:event', { entityType: 'REQUEST', action, entityId: existing.id });
 
     return {
       ...storeRecord,

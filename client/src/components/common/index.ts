@@ -4,3 +4,4 @@
 
 export * from './MedicalNotice';
 export * from './StatusBadge';
+export * from './ConfirmModal';

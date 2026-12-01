@@ -1,5 +1,6 @@
 import dotenv from 'dotenv';
 import type { Express } from 'express';
+import { seedDevelopmentDataIfEmpty } from './utils/devSeed.js';
 
 dotenv.config({ path: '../.env' });
 
@@ -10,6 +11,8 @@ async function start() {
 
   const app = appModule.default;
   const PORT = process.env.PORT || 5001;
+
+  await seedDevelopmentDataIfEmpty();
 
   const server = app.listen(PORT, () => {
     console.log(`[LifeLink API] Server listening on port ${PORT}`);
