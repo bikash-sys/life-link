@@ -22,9 +22,15 @@ export interface BloodFacilityMatch {
   facilityId: string;
   facilityName: string;
   facilityType: Facility['facilityType'];
+  address: string;
   city: string;
   state: string;
+  latitude: number | null;
+  longitude: number | null;
   isVerified: boolean;
+  syncStatus: Facility['syncStatus'];
+  lastSuccessfulSyncAt: Date | null;
+  isStale: boolean;
   distanceKm: number | null;
   cityMatch: boolean;
   stateMatch: boolean;
@@ -59,9 +65,15 @@ export interface MedicineFacilityMatch {
   facilityId: string;
   facilityName: string;
   facilityType: Facility['facilityType'];
+  address: string;
   city: string;
   state: string;
+  latitude: number | null;
+  longitude: number | null;
   isVerified: boolean;
+  syncStatus: Facility['syncStatus'];
+  lastSuccessfulSyncAt: Date | null;
+  isStale: boolean;
   distanceKm: number | null;
   cityMatch: boolean;
   stateMatch: boolean;
@@ -184,9 +196,15 @@ export class MatchingService {
           facilityId: facility.id,
           facilityName: facility.name,
           facilityType: facility.facilityType,
+          address: facility.address,
           city: facility.city,
           state: facility.state,
+          latitude: facility.latitude ?? null,
+          longitude: facility.longitude ?? null,
           isVerified: facility.isVerified,
+          syncStatus: facility.syncStatus ?? 'NEVER_SYNCED',
+          lastSuccessfulSyncAt: facility.lastSuccessfulSyncAt ?? null,
+          isStale: Boolean(facility.isStale),
           distanceKm: loc.distanceKm,
           cityMatch: loc.cityMatch,
           stateMatch: loc.stateMatch,
@@ -229,8 +247,19 @@ export class MatchingService {
       return facMatch;
     });
 
+    const hasUserCoords =
+      typeof query.latitude === 'number' && typeof query.longitude === 'number';
+
     matches.sort((a, b) => {
-      // Prefer exact-match stock availability, then complete fulfilment capability, then proximity
+      if (hasUserCoords) {
+        // Nearest-first sorting when user coordinates are provided, keeping available stock first
+        const aHasStock = a.totalAvailableUnits > 0;
+        const bHasStock = b.totalAvailableUnits > 0;
+        if (aHasStock !== bHasStock) return aHasStock ? -1 : 1;
+        const locCmp = compareFacilityLocation(a, b);
+        if (locCmp !== 0) return locCmp;
+      }
+      // Fallback / tie-breaker: exact-match stock, complete fulfilment, location, total units
       const aHasExact = a.exactMatchUnits > 0;
       const bHasExact = b.exactMatchUnits > 0;
       if (aHasExact !== bHasExact) return aHasExact ? -1 : 1;
@@ -281,9 +310,15 @@ export class MatchingService {
           facilityId: facility.id,
           facilityName: facility.name,
           facilityType: facility.facilityType,
+          address: facility.address,
           city: facility.city,
           state: facility.state,
+          latitude: facility.latitude ?? null,
+          longitude: facility.longitude ?? null,
           isVerified: facility.isVerified,
+          syncStatus: facility.syncStatus ?? 'NEVER_SYNCED',
+          lastSuccessfulSyncAt: facility.lastSuccessfulSyncAt ?? null,
+          isStale: Boolean(facility.isStale),
           distanceKm: loc.distanceKm,
           cityMatch: loc.cityMatch,
           stateMatch: loc.stateMatch,
@@ -317,7 +352,17 @@ export class MatchingService {
       return facMatch;
     });
 
+    const hasUserCoords =
+      typeof query.latitude === 'number' && typeof query.longitude === 'number';
+
     matches.sort((a, b) => {
+      if (hasUserCoords) {
+        const aHasStock = a.totalAvailableUnits > 0;
+        const bHasStock = b.totalAvailableUnits > 0;
+        if (aHasStock !== bHasStock) return aHasStock ? -1 : 1;
+        const locCmp = compareFacilityLocation(a, b);
+        if (locCmp !== 0) return locCmp;
+      }
       if (a.canFulfilComplete !== b.canFulfilComplete) return a.canFulfilComplete ? -1 : 1;
       const locCmp = compareFacilityLocation(a, b);
       if (locCmp !== 0) return locCmp;

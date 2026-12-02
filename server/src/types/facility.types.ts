@@ -13,6 +13,8 @@ export interface OperatingHours {
   [key: string]: unknown;
 }
 
+export type SheetSyncStatus = 'NEVER_SYNCED' | 'SYNCING' | 'SUCCESS' | 'FAILED' | 'STALE';
+
 export interface Facility {
   id: string;
   name: string;
@@ -28,6 +30,14 @@ export interface Facility {
   operatingHours?: OperatingHours | null;
   isVerified: boolean;
   managerUserId?: string | null;
+  sheetUrl?: string | null;
+  sheetId?: string | null;
+  sheetMapping?: any;
+  syncStatus?: SheetSyncStatus;
+  lastSyncAt?: Date | null;
+  lastSuccessfulSyncAt?: Date | null;
+  lastSyncError?: string | null;
+  isStale?: boolean;
   createdAt: Date;
   updatedAt: Date;
 }

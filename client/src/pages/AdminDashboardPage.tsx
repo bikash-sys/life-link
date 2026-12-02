@@ -651,9 +651,67 @@ export const AdminDashboardPage: React.FC = () => {
 
             {hospitalDetail && (
               <div style={{ background: '#f8fafc', padding: '0.85rem', borderRadius: '6px', border: '1px solid #e2e8f0', marginBottom: '1.25rem', fontSize: '0.82rem' }}>
-                <div style={{ fontWeight: 700, marginBottom: '0.4rem' }}>Facility Activity & Inventory Summary</div>
+                <div style={{ fontWeight: 700, marginBottom: '0.4rem' }}>Facility Activity, Location &amp; Google Sheets Sync</div>
                 <div>Linked Facility: <strong>{hospitalDetail.facility?.name || 'Not linked to a facility record'}</strong></div>
                 <div>Blood Batches: <strong>{hospitalDetail.bloodInventoryCount}</strong> | Medicine Batches: <strong>{hospitalDetail.medicineInventoryCount}</strong> | Recent Requests: <strong>{hospitalDetail.recentRequests?.length || 0}</strong></div>
+                <div style={{ marginTop: '0.4rem' }}>
+                  Coordinates:{' '}
+                  <strong>
+                    {hospitalDetail.facility?.latitude != null && hospitalDetail.facility?.longitude != null
+                      ? `${hospitalDetail.facility.latitude}, ${hospitalDetail.facility.longitude}`
+                      : selectedHospital.latitude != null && selectedHospital.longitude != null
+                      ? `${selectedHospital.latitude}, ${selectedHospital.longitude}`
+                      : 'Not set'}
+                  </strong>
+                </div>
+                <div style={{ marginTop: '0.3rem' }}>
+                  Sheet Link:{' '}
+                  {hospitalDetail.facility?.sheetUrl || selectedHospital.sheetUrl ? (
+                    <a
+                      href={hospitalDetail.facility?.sheetUrl || selectedHospital.sheetUrl || '#'}
+                      target="_blank"
+                      rel="noreferrer"
+                      style={{ color: '#2563eb' }}
+                    >
+                      Open Linked Google Sheet
+                    </a>
+                  ) : (
+                    <strong>Not linked</strong>
+                  )}
+                </div>
+                <div style={{ marginTop: '0.3rem' }}>
+                  Sync Status: <strong>{hospitalDetail.facility?.syncStatus || 'NEVER_SYNCED'}</strong>
+                  {hospitalDetail.facility?.isStale && (
+                    <span style={{ marginLeft: '0.4rem', color: '#b45309', fontWeight: 700 }}>(STALE)</span>
+                  )}
+                  {hospitalDetail.facility?.lastSuccessfulSyncAt && (
+                    <span style={{ marginLeft: '0.5rem', color: '#64748b' }}>
+                      Last OK: {new Date(hospitalDetail.facility.lastSuccessfulSyncAt).toLocaleString()}
+                    </span>
+                  )}
+                </div>
+                {hospitalDetail.facility?.lastSyncError && (
+                  <div style={{ marginTop: '0.3rem', color: '#dc2626' }}>
+                    Last Sync Error: {hospitalDetail.facility.lastSyncError}
+                  </div>
+                )}
+                {hospitalDetail.facility?.id && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      try {
+                        await apiClient.adminSyncHospitalSheet(selectedHospital.id);
+                        const refreshed = await apiClient.getHospitalDetails(selectedHospital.id);
+                        setHospitalDetail(refreshed);
+                      } catch {
+                        // Errors are captured on lastSyncError
+                      }
+                    }}
+                    style={{ marginTop: '0.5rem', padding: '0.35rem 0.7rem', background: '#0f172a', color: '#fff', border: 'none', borderRadius: '4px', fontSize: '0.76rem', fontWeight: 600, cursor: 'pointer' }}
+                  >
+                    Trigger Sheet Sync Now
+                  </button>
+                )}
               </div>
             )}
 

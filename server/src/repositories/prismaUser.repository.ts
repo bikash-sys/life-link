@@ -21,6 +21,11 @@ export class PrismaUserRepository implements IUserRepository {
       address: user.address,
       approvalStatus: user.approvalStatus,
       rejectionReason: user.rejectionReason,
+      latitude: user.latitude !== null && user.latitude !== undefined ? Number(user.latitude) : null,
+      longitude: user.longitude !== null && user.longitude !== undefined ? Number(user.longitude) : null,
+      sheetUrl: user.sheetUrl ?? null,
+      sheetId: user.sheetId ?? null,
+      sheetMapping: user.sheetMapping ?? null,
       createdAt: user.createdAt,
       updatedAt: user.updatedAt,
     };
@@ -60,6 +65,11 @@ export class PrismaUserRepository implements IUserRepository {
         approvalStatus: userData.approvalStatus || (userData.role === 'HOSPITAL' ? 'PENDING' : 'APPROVED'),
         rejectionReason: userData.rejectionReason || null,
         status: userData.status || 'ACTIVE',
+        latitude: userData.latitude ?? null,
+        longitude: userData.longitude ?? null,
+        sheetUrl: userData.sheetUrl ?? null,
+        sheetId: userData.sheetId ?? null,
+        sheetMapping: userData.sheetMapping ?? undefined,
       },
     });
     return this.mapUser(user);

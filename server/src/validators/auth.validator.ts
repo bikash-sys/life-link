@@ -82,6 +82,14 @@ export const registerHospitalSchema = z
       .regex(/[A-Z]/, 'Password must contain at least one uppercase letter')
       .regex(/[a-z]/, 'Password must contain at least one lowercase letter')
       .regex(/[0-9]/, 'Password must contain at least one number'),
+    sheetUrl: z
+      .string()
+      .trim()
+      .max(500, 'Google Sheets URL cannot exceed 500 characters')
+      .optional(),
+    sheetMapping: z.record(z.string(), z.unknown()).optional(),
+    latitude: z.number().min(-90).max(90).optional().nullable(),
+    longitude: z.number().min(-180).max(180).optional().nullable(),
   })
   .strict();
 

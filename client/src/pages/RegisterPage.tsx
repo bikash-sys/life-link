@@ -1,7 +1,11 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Activity, Eye, EyeOff, User, Building2, CheckCircle2, AlertTriangle, ArrowRight } from 'lucide-react';
+import { Activity, Eye, EyeOff, User, Building2, CheckCircle2, AlertTriangle, ArrowRight, MapPin } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { apiClient } from '../api/client';
+import { SheetColumnMapping, SheetPreviewResult } from '../types/api';
+import { GoogleSheetConfigSection } from '../components/common/GoogleSheetConfigSection';
+import { useGeolocation } from '../hooks/useGeolocation';
 
 type RegisterType = 'USER' | 'HOSPITAL';
 
@@ -32,6 +36,13 @@ export const RegisterPage: React.FC = () => {
   const [city, setCity] = useState('');
   const [state, setState] = useState('');
   const [postalCode, setPostalCode] = useState('');
+  const [latitude, setLatitude] = useState<string>('');
+  const [longitude, setLongitude] = useState<string>('');
+  const [geocoding, setGeocoding] = useState(false);
+  const [sheetUrl, setSheetUrl] = useState('');
+  const [sheetMapping, setSheetMapping] = useState<SheetColumnMapping>({});
+  const [sheetPreview, setSheetPreview] = useState<SheetPreviewResult | null>(null);
+  const { requestLocation } = useGeolocation();
 
   const handleRoleSwitch = (type: RegisterType) => {
     setRegisterAs(type);
@@ -64,6 +75,18 @@ export const RegisterPage: React.FC = () => {
         });
         navigate('/dashboard');
       } else {
+        if (!sheetUrl.trim()) {
+          setErrorMsg('A public-view Google Sheets inventory URL is required for hospital registration.');
+          setIsLoading(false);
+          return;
+        }
+        if (!sheetPreview) {
+          setErrorMsg('Please click "Validate & Preview" to verify your Google Sheets inventory before submitting.');
+          setIsLoading(false);
+          return;
+        }
+        const latNum = latitude.trim() ? Number(latitude) : null;
+        const lonNum = longitude.trim() ? Number(longitude) : null;
         await registerHospital({
           hospitalName: hospitalName.trim(),
           contactPerson: contactPerson.trim(),
@@ -74,6 +97,10 @@ export const RegisterPage: React.FC = () => {
           state: state.trim() || undefined,
           postalCode: postalCode.trim() || undefined,
           password,
+          sheetUrl: sheetUrl.trim(),
+          sheetMapping,
+          latitude: latNum !== null && !Number.isNaN(latNum) ? latNum : null,
+          longitude: lonNum !== null && !Number.isNaN(lonNum) ? lonNum : null,
         });
         setHospitalSubmitted(true);
       }
@@ -212,7 +239,7 @@ export const RegisterPage: React.FC = () => {
               </div>
             )}
 
-            <form onSubmit={handleSubmit}>
+            <form onSubmit={handleSubmit} noValidate>
               {registerAs === 'USER' ? (
                 <>
                   <div style={{ marginBottom: '0.9rem' }}>
@@ -374,6 +401,81 @@ export const RegisterPage: React.FC = () => {
                       />
                     </div>
                   </div>
+
+                  {/* Hospital Coordinates Confirmation */}
+                  <div style={{ border: '1px solid #e2e8f0', borderRadius: '0.5rem', padding: '0.75rem', background: '#f8fafc', marginBottom: '0.9rem' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.4rem', marginBottom: '0.5rem' }}>
+                      <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#334155', display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
+                        <MapPin size={14} color="#0284c7" /> Hospital Location Coordinates
+                      </span>
+                      <div style={{ display: 'flex', gap: '0.4rem' }}>
+                        <button
+                          type="button"
+                          className="ll-btn ll-btn-secondary"
+                          style={{ padding: '0.25rem 0.55rem', fontSize: '0.74rem' }}
+                          disabled={geocoding || !address.trim()}
+                          onClick={async () => {
+                            setGeocoding(true);
+                            try {
+                              const coords = await apiClient.geocodeAddress({ address, city, state, postalCode });
+                              if (coords) {
+                                setLatitude(String(coords.latitude));
+                                setLongitude(String(coords.longitude));
+                              }
+                            } finally {
+                              setGeocoding(false);
+                            }
+                          }}
+                        >
+                          {geocoding ? 'Geocoding...' : 'Detect from Address'}
+                        </button>
+                        <button
+                          type="button"
+                          className="ll-btn ll-btn-secondary"
+                          style={{ padding: '0.25rem 0.55rem', fontSize: '0.74rem' }}
+                          onClick={async () => {
+                            const c = await requestLocation();
+                            if (c) {
+                              setLatitude(String(c.latitude));
+                              setLongitude(String(c.longitude));
+                            }
+                          }}
+                        >
+                          Pin Current GPS
+                        </button>
+                      </div>
+                    </div>
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.65rem' }}>
+                      <input
+                        id="reg-lat"
+                        type="number"
+                        step="any"
+                        placeholder="Latitude (e.g. 27.7172)"
+                        value={latitude}
+                        onChange={(e) => setLatitude(e.target.value)}
+                        style={{ width: '100%', padding: '0.5rem 0.65rem', borderRadius: '0.45rem', border: '1px solid #cbd5e1', fontSize: '0.82rem', boxSizing: 'border-box', background: '#ffffff' }}
+                      />
+                      <input
+                        id="reg-lon"
+                        type="number"
+                        step="any"
+                        placeholder="Longitude (e.g. 85.3240)"
+                        value={longitude}
+                        onChange={(e) => setLongitude(e.target.value)}
+                        style={{ width: '100%', padding: '0.5rem 0.65rem', borderRadius: '0.45rem', border: '1px solid #cbd5e1', fontSize: '0.82rem', boxSizing: 'border-box', background: '#ffffff' }}
+                      />
+                    </div>
+                  </div>
+
+                  <GoogleSheetConfigSection
+                    sheetUrl={sheetUrl}
+                    onSheetUrlChange={setSheetUrl}
+                    mapping={sheetMapping}
+                    onMappingChange={setSheetMapping}
+                    preview={sheetPreview}
+                    onPreviewChange={setSheetPreview}
+                    required
+                  />
                 </>
               )}
 

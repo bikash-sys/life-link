@@ -100,19 +100,32 @@ We operate under a **direct-to-main** repository policy with strict safety guide
 ### 1. Prerequisites
 - **Node.js:** `v20.x` or higher
 - **npm:** `v10.x` or higher
+- **Git:** Latest stable version
+- **Database:** Shared **Neon PostgreSQL** (no local PostgreSQL installation required)
 
-### 2. Installation
-Install all root, client, and server dependencies in one command:
+### 2. Clone & Install
 ```bash
+git clone https://github.com/bikash-sys/life-link.git
+cd life-link
 npm install
 ```
 
 ### 3. Environment Configuration
-Copy `.env.example` to create your local environment file:
+Copy `server/.env.example` to `server/.env` and fill in the shared Neon credentials provided privately by the team lead:
 ```bash
-cp .env.example .env
+cp server/.env.example server/.env
 ```
-*(Ensure `.env` remains uncommitted and gitignored).*
+- Set `DATABASE_URL` to the Neon **pooled** connection string (normal runtime).
+- Set `DIRECT_URL` to the Neon **direct** connection string (Prisma 7 CLI/migrations).
+- Set `STORAGE_DRIVER=postgres`.
+- *(Ensure `.env` and `server/.env` remain uncommitted and gitignored. Never expose database URLs to `client/`.)*
+
+Generate the Prisma client:
+```bash
+npm run prisma:generate --workspace=server
+```
+
+> 📖 See [docs/database/NEON_TEAM_SETUP.md](docs/database/NEON_TEAM_SETUP.md) for full teammate onboarding and shared database safety rules (no `migrate reset`, no auto-seeding on startup, and migration coordination).
 
 ### 4. Running the Development Environment
 Run both backend and frontend concurrently:

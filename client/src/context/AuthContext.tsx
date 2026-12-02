@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { UserProfile } from '../types';
 import { apiClient, setStoredToken, getStoredToken } from '../api/client';
-import { AuthUser } from '../types/api';
+import { AuthUser, SheetColumnMapping } from '../types/api';
 
 interface AuthContextType {
   user: UserProfile | null;
@@ -18,6 +18,10 @@ interface AuthContextType {
     state?: string;
     postalCode?: string;
     password: string;
+    sheetUrl?: string;
+    sheetMapping?: SheetColumnMapping;
+    latitude?: number | null;
+    longitude?: number | null;
   }) => Promise<{ message: string; hospital: AuthUser }>;
   logout: () => void;
   refreshUser: () => Promise<void>;
@@ -117,6 +121,10 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     state?: string;
     postalCode?: string;
     password: string;
+    sheetUrl?: string;
+    sheetMapping?: SheetColumnMapping;
+    latitude?: number | null;
+    longitude?: number | null;
   }): Promise<{ message: string; hospital: AuthUser }> => {
     return apiClient.registerHospital(payload);
   };

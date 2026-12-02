@@ -424,10 +424,11 @@ export const RequestForm: React.FC<RequestFormProps> = ({ onCreated, initialValu
               />
             </div>
 
-            <div className="form-field" style={{ justifyContent: 'flex-end' }}>
+            <div className="form-field">
               <button
                 type="button"
                 className="btn-secondary"
+                style={{ width: '100%' }}
                 onClick={handleFindMatches}
                 disabled={matching || loadingCatalogs}
               >
@@ -546,7 +547,7 @@ export const RequestForm: React.FC<RequestFormProps> = ({ onCreated, initialValu
             <label htmlFor="req-notes">Clinical Notes (Optional)</label>
             <textarea
               id="req-notes"
-              rows={2}
+              rows={3}
               value={clinicalNotes}
               onChange={(e) => setClinicalNotes(e.target.value)}
               placeholder="Patient ward, surgical schedule, or clinical context..."

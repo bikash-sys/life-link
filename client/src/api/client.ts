@@ -14,6 +14,9 @@ import {
   RequestStatus,
   RequestType,
   UrgencyLevel,
+  SheetColumnMapping,
+  SheetPreviewResult,
+  MyFacilitySheetInfo,
 } from '../types/api';
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5001/api';
@@ -105,6 +108,10 @@ export const apiClient = {
     state?: string;
     postalCode?: string;
     password: string;
+    sheetUrl?: string;
+    sheetMapping?: SheetColumnMapping;
+    latitude?: number | null;
+    longitude?: number | null;
   }): Promise<{ message: string; hospital: AuthUser }> {
     const res = await apiFetch<{ message: string; data: AuthUser }>('/auth/register-hospital', {
       method: 'POST',
@@ -427,6 +434,8 @@ export const apiClient = {
     componentId?: string;
     quantity: number;
     city?: string;
+    latitude?: number;
+    longitude?: number;
   }): Promise<any> {
     const qs = new URLSearchParams({
       bloodGroup: params.bloodGroup,
@@ -434,6 +443,8 @@ export const apiClient = {
     });
     if (params.componentId) qs.set('componentId', params.componentId);
     if (params.city) qs.set('city', params.city);
+    if (typeof params.latitude === 'number') qs.set('latitude', String(params.latitude));
+    if (typeof params.longitude === 'number') qs.set('longitude', String(params.longitude));
     const res = await apiFetch<{ data: any }>(`/availability/blood?${qs.toString()}`);
     return res.data;
   },
@@ -443,6 +454,8 @@ export const apiClient = {
     quantity: number;
     city?: string;
     allowPartial?: boolean;
+    latitude?: number;
+    longitude?: number;
   }): Promise<any> {
     const qs = new URLSearchParams({
       medicineId: params.medicineId,
@@ -450,6 +463,8 @@ export const apiClient = {
       allowPartial: String(Boolean(params.allowPartial)),
     });
     if (params.city) qs.set('city', params.city);
+    if (typeof params.latitude === 'number') qs.set('latitude', String(params.latitude));
+    if (typeof params.longitude === 'number') qs.set('longitude', String(params.longitude));
     const res = await apiFetch<{ data: any }>(`/availability/medicine?${qs.toString()}`);
     return res.data;
   },
@@ -551,6 +566,96 @@ export const apiClient = {
     const res = await apiFetch<{ data: MedicineInventoryBatch }>('/medicine-inventory', {
       method: 'POST',
       body: JSON.stringify(payload),
+    });
+    return res.data;
+  },
+
+  async getGoogleSheetTemplate(): Promise<{
+    instructions: string[];
+    bloodHeaders: string[];
+    medicineHeaders: string[];
+    bloodCsv: string;
+    medicineCsv: string;
+  }> {
+    const res = await apiFetch<{
+      data: {
+        instructions: string[];
+        bloodHeaders: string[];
+        medicineHeaders: string[];
+        bloodCsv: string;
+        medicineCsv: string;
+      };
+    }>('/sheets/template');
+    return res.data;
+  },
+
+  async previewGoogleSheet(
+    sheetUrl: string,
+    mapping?: SheetColumnMapping
+  ): Promise<SheetPreviewResult> {
+    const res = await apiFetch<{ data: SheetPreviewResult }>('/sheets/preview', {
+      method: 'POST',
+      body: JSON.stringify({ sheetUrl, mapping }),
+    });
+    return res.data;
+  },
+
+  async geocodeAddress(payload: {
+    address: string;
+    city?: string;
+    state?: string;
+    postalCode?: string;
+  }): Promise<{ latitude: number; longitude: number } | null> {
+    const res = await apiFetch<{ data: { latitude: number; longitude: number } | null }>(
+      '/sheets/geocode',
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }
+    );
+    return res.data;
+  },
+
+  async getMyFacilitySheet(): Promise<MyFacilitySheetInfo> {
+    const res = await apiFetch<{ data: MyFacilitySheetInfo }>('/sheets/my-facility');
+    return res.data;
+  },
+
+  async updateMyFacilitySheet(payload: {
+    sheetUrl?: string;
+    sheetMapping?: SheetColumnMapping | null;
+    latitude?: number | null;
+    longitude?: number | null;
+    address?: string;
+    city?: string;
+    state?: string;
+  }): Promise<{ updated: boolean; syncResult?: any }> {
+    const res = await apiFetch<{ data: { updated: boolean; syncResult?: any } }>(
+      '/sheets/my-facility',
+      {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      }
+    );
+    return res.data;
+  },
+
+  async syncMyFacilitySheet(): Promise<{ synced: boolean; error?: string; preview?: SheetPreviewResult }> {
+    const res = await apiFetch<{
+      data: { synced: boolean; error?: string; preview?: SheetPreviewResult };
+    }>('/sheets/my-facility/sync', {
+      method: 'POST',
+    });
+    return res.data;
+  },
+
+  async adminSyncHospitalSheet(
+    hospitalUserId: string
+  ): Promise<{ synced: boolean; error?: string; preview?: SheetPreviewResult }> {
+    const res = await apiFetch<{
+      data: { synced: boolean; error?: string; preview?: SheetPreviewResult };
+    }>(`/admin/hospitals/${hospitalUserId}/sync`, {
+      method: 'POST',
     });
     return res.data;
   },

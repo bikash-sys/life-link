@@ -13,9 +13,91 @@ export interface AuthUser {
   hospitalName?: string | null;
   contactPerson?: string | null;
   address?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  sheetUrl?: string | null;
+  sheetId?: string | null;
+  sheetMapping?: SheetColumnMapping | null;
   approvalStatus?: HospitalApprovalStatus | null;
   rejectionReason?: string | null;
   createdAt?: string;
+}
+
+export interface SheetColumnMapping {
+  bloodSheetName?: string;
+  medicineSheetName?: string;
+  blood?: {
+    bloodGroup?: string;
+    component?: string;
+    unitsAvailable?: string;
+    expiryDate?: string;
+    storageLocation?: string;
+    batchNumber?: string;
+  };
+  medicine?: {
+    medicineName?: string;
+    genericName?: string;
+    strength?: string;
+    dosageForm?: string;
+    quantity?: string;
+    expiryDate?: string;
+    batchNumber?: string;
+  };
+}
+
+export interface SheetPreviewResult {
+  sheetId: string;
+  normalizedUrl: string;
+  bloodHeaders: string[];
+  medicineHeaders: string[];
+  detectedBloodMapping: NonNullable<SheetColumnMapping['blood']>;
+  detectedMedicineMapping: NonNullable<SheetColumnMapping['medicine']>;
+  bloodRows: Array<{
+    rowNumber: number;
+    bloodGroup: string;
+    componentCode: string;
+    unitsAvailable: number;
+    expiryDate: string;
+    batchNumber: string;
+    isExpired: boolean;
+  }>;
+  medicineRows: Array<{
+    rowNumber: number;
+    medicineName: string;
+    genericName: string;
+    strength: string;
+    dosageForm: string;
+    quantity: number;
+    expiryDate: string;
+    batchNumber: string;
+    isExpired: boolean;
+  }>;
+  invalidRows: Array<{ sheet: 'BLOOD' | 'MEDICINE'; rowNumber: number; reason: string }>;
+  summary: {
+    validBloodRows: number;
+    totalBloodUnits: number;
+    validMedicineRows: number;
+    totalMedicineUnits: number;
+    invalidRowCount: number;
+  };
+}
+
+export interface MyFacilitySheetInfo {
+  facilityId: string | null;
+  name?: string;
+  address?: string | null;
+  city?: string | null;
+  state?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  sheetUrl?: string | null;
+  sheetId?: string | null;
+  sheetMapping?: SheetColumnMapping | null;
+  syncStatus?: string;
+  lastSyncAt?: string | null;
+  lastSuccessfulSyncAt?: string | null;
+  lastSyncError?: string | null;
+  isStale?: boolean;
 }
 
 export interface HospitalApplication {
@@ -29,6 +111,9 @@ export interface HospitalApplication {
   hospitalName?: string | null;
   contactPerson?: string | null;
   address?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  sheetUrl?: string | null;
   approvalStatus: HospitalApprovalStatus;
   rejectionReason?: string | null;
   createdAt: string;

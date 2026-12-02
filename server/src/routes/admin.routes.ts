@@ -18,6 +18,9 @@ import {
   cancelRequestAdminHandler,
 } from '../controllers/admin.controller.js';
 import { authenticate, requireAuth, requireRoles } from '../middleware/auth.middleware.js';
+import { userRepository } from '../repositories/user.repository.js';
+import { googleSheetsService } from '../services/googleSheets.service.js';
+import { NotFoundError, BadRequestError } from '../errors/appError.js';
 
 const router = Router();
 
@@ -41,6 +44,22 @@ router.get('/hospitals/:id', getHospitalDetailsHandler);
 router.patch('/hospitals/:id', updateUserHandler);
 router.post('/hospitals/:id/approve', approveHospitalHandler);
 router.post('/hospitals/:id/reject', rejectHospitalHandler);
+router.post('/hospitals/:id/sync', async (req, res, next) => {
+  try {
+    const hospitalId = String(req.params.id || '');
+    const user = await userRepository.findById(hospitalId);
+    if (!user || user.role !== 'HOSPITAL') {
+      throw new NotFoundError('Hospital account not found');
+    }
+    if (!user.facilityId) {
+      throw new BadRequestError('Hospital has no linked facility to sync');
+    }
+    const result = await googleSheetsService.syncFacilityFromSheet(user.facilityId);
+    res.status(200).json({ status: 'success', data: result });
+  } catch (err) {
+    next(err);
+  }
+});
 
 // Global requests management endpoints
 router.get('/requests', listAllRequestsAdminHandler);

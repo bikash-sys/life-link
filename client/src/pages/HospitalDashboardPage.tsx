@@ -4,31 +4,112 @@ import { AppNavbar } from '../components/common/AppNavbar';
 import { FacilityDashboard } from '../components/FacilityDashboard';
 import { useAuth } from '../context/AuthContext';
 import { apiClient } from '../api/client';
-import { BloodInventoryBatch, MedicineInventoryBatch, AuthUser } from '../types/api';
-import { Building2, Droplet, Pill, CheckCircle2, MapPin, Phone, Mail } from 'lucide-react';
+import { BloodInventoryBatch, MedicineInventoryBatch, AuthUser, MyFacilitySheetInfo, SheetColumnMapping, SheetPreviewResult } from '../types/api';
+import { GoogleSheetConfigSection } from '../components/common/GoogleSheetConfigSection';
+import { useGeolocation } from '../hooks/useGeolocation';
+import { Building2, Droplet, Pill, CheckCircle2, MapPin, Phone, Mail, RefreshCw, AlertTriangle } from 'lucide-react';
 
 export const HospitalDashboardPage: React.FC = () => {
   const { user } = useAuth();
   const [searchParams] = useSearchParams();
   const activeTab = searchParams.get('tab') || 'dashboard';
+  const { requestLocation } = useGeolocation();
 
   const [bloodBatches, setBloodBatches] = useState<BloodInventoryBatch[]>([]);
   const [medBatches, setMedBatches] = useState<MedicineInventoryBatch[]>([]);
   const [loadingInv, setLoadingInv] = useState(false);
 
-  useEffect(() => {
+  const [facilitySheet, setFacilitySheet] = useState<MyFacilitySheetInfo | null>(null);
+  const [sheetUrl, setSheetUrl] = useState('');
+  const [sheetMapping, setSheetMapping] = useState<SheetColumnMapping>({});
+  const [sheetPreview, setSheetPreview] = useState<SheetPreviewResult | null>(null);
+  const [locAddress, setLocAddress] = useState('');
+  const [locCity, setLocCity] = useState('');
+  const [locState, setLocState] = useState('');
+  const [locLat, setLocLat] = useState('');
+  const [locLon, setLocLon] = useState('');
+  const [syncing, setSyncing] = useState(false);
+  const [savingSettings, setSavingSettings] = useState(false);
+  const [sheetNotice, setSheetNotice] = useState<string | null>(null);
+
+  const loadFacilityData = async () => {
+    try {
+      const info = await apiClient.getMyFacilitySheet();
+      setFacilitySheet(info);
+      setSheetUrl(info.sheetUrl || '');
+      setSheetMapping((info.sheetMapping as SheetColumnMapping) || {});
+      setLocAddress(info.address || user?.address || '');
+      setLocCity(info.city || '');
+      setLocState(info.state || '');
+      setLocLat(info.latitude !== null && info.latitude !== undefined ? String(info.latitude) : '');
+      setLocLon(info.longitude !== null && info.longitude !== undefined ? String(info.longitude) : '');
+    } catch {
+      // Ignore
+    }
+  };
+
+  const loadInventory = async () => {
     if (!user?.facilityId) return;
     setLoadingInv(true);
-    Promise.all([
-      apiClient.listFacilityBloodInventory(user.facilityId).catch(() => []),
-      apiClient.listFacilityMedicineInventory(user.facilityId).catch(() => []),
-    ])
-      .then(([blood, meds]) => {
-        setBloodBatches(blood);
-        setMedBatches(meds);
-      })
-      .finally(() => setLoadingInv(false));
+    try {
+      const [blood, meds] = await Promise.all([
+        apiClient.listFacilityBloodInventory(user.facilityId).catch(() => []),
+        apiClient.listFacilityMedicineInventory(user.facilityId).catch(() => []),
+      ]);
+      setBloodBatches(blood);
+      setMedBatches(meds);
+    } finally {
+      setLoadingInv(false);
+    }
+  };
+
+  useEffect(() => {
+    void loadFacilityData();
+    void loadInventory();
   }, [user?.facilityId]);
+
+  const handleManualSync = async () => {
+    setSyncing(true);
+    setSheetNotice(null);
+    try {
+      const res = await apiClient.syncMyFacilitySheet();
+      await Promise.all([loadFacilityData(), loadInventory()]);
+      setSheetNotice(
+        res.synced
+          ? 'Google Sheets inventory synced successfully.'
+          : `Sync failed: ${res.error || 'Unable to fetch sheet'}`
+      );
+    } catch (err: any) {
+      setSheetNotice(err.message || 'Sync failed');
+    } finally {
+      setSyncing(false);
+    }
+  };
+
+  const handleSaveFacilitySettings = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingSettings(true);
+    setSheetNotice(null);
+    try {
+      const latNum = locLat.trim() ? Number(locLat) : null;
+      const lonNum = locLon.trim() ? Number(locLon) : null;
+      await apiClient.updateMyFacilitySheet({
+        sheetUrl: sheetUrl.trim() || undefined,
+        sheetMapping,
+        address: locAddress.trim() || undefined,
+        city: locCity.trim() || undefined,
+        state: locState.trim() || undefined,
+        latitude: latNum !== null && !Number.isNaN(latNum) ? latNum : null,
+        longitude: lonNum !== null && !Number.isNaN(lonNum) ? lonNum : null,
+      });
+      await Promise.all([loadFacilityData(), loadInventory()]);
+      setSheetNotice('Facility location & Google Sheets settings saved and synced.');
+    } catch (err: any) {
+      setSheetNotice(err.message || 'Failed to save facility settings.');
+    } finally {
+      setSavingSettings(false);
+    }
+  };
 
   const authUserPayload: AuthUser | null = user
     ? {
@@ -94,36 +175,167 @@ export const HospitalDashboardPage: React.FC = () => {
                 <span style={{ color: '#64748b', display: 'block', fontSize: '0.75rem' }}>Linked Facility ID</span>
                 <code style={{ fontSize: '0.8rem', background: '#f1f5f9', padding: '0.15rem 0.4rem', borderRadius: '0.25rem' }}>{user?.facilityId || 'Pending assignment'}</code>
               </div>
+              <div>
+                <span style={{ color: '#64748b', display: 'block', fontSize: '0.75rem' }}>Sheet Sync Status</span>
+                <strong>{facilitySheet?.syncStatus || 'NEVER_SYNCED'}</strong>
+                {facilitySheet?.lastSuccessfulSyncAt && (
+                  <div style={{ fontSize: '0.75rem', color: '#64748b' }}>
+                    Last synced: {new Date(facilitySheet.lastSuccessfulSyncAt).toLocaleString()}
+                  </div>
+                )}
+              </div>
             </div>
+
+            {sheetNotice && (
+              <div style={{ marginTop: '1rem', padding: '0.75rem', borderRadius: '0.5rem', background: '#eff6ff', border: '1px solid #bfdbfe', color: '#1e40af', fontSize: '0.85rem' }}>
+                {sheetNotice}
+              </div>
+            )}
+
+            <form onSubmit={handleSaveFacilitySettings} style={{ marginTop: '1.5rem', borderTop: '1px solid #e2e8f0', paddingTop: '1.25rem' }}>
+              <h3 style={{ fontSize: '1rem', fontWeight: 700, color: '#0f172a', margin: '0 0 0.75rem' }}>
+                Location Coordinates &amp; Address
+              </h3>
+              <div className="form-grid" style={{ marginBottom: '0.75rem' }}>
+                <div className="form-field">
+                  <label className="form-label">Address</label>
+                  <input className="form-control" value={locAddress} onChange={(e) => setLocAddress(e.target.value)} />
+                </div>
+                <div className="form-field">
+                  <label className="form-label">City</label>
+                  <input className="form-control" value={locCity} onChange={(e) => setLocCity(e.target.value)} />
+                </div>
+                <div className="form-field">
+                  <label className="form-label">State</label>
+                  <input className="form-control" value={locState} onChange={(e) => setLocState(e.target.value)} />
+                </div>
+                <div className="form-field">
+                  <label className="form-label">Latitude</label>
+                  <input className="form-control" type="number" step="any" value={locLat} onChange={(e) => setLocLat(e.target.value)} />
+                </div>
+                <div className="form-field">
+                  <label className="form-label">Longitude</label>
+                  <input className="form-control" type="number" step="any" value={locLon} onChange={(e) => setLocLon(e.target.value)} />
+                </div>
+              </div>
+              <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '1.25rem', flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  className="ll-btn ll-btn-secondary"
+                  onClick={async () => {
+                    const c = await apiClient.geocodeAddress({ address: locAddress, city: locCity, state: locState });
+                    if (c) {
+                      setLocLat(String(c.latitude));
+                      setLocLon(String(c.longitude));
+                    }
+                  }}
+                >
+                  Detect from Address
+                </button>
+                <button
+                  type="button"
+                  className="ll-btn ll-btn-secondary"
+                  onClick={async () => {
+                    const c = await requestLocation();
+                    if (c) {
+                      setLocLat(String(c.latitude));
+                      setLocLon(String(c.longitude));
+                    }
+                  }}
+                >
+                  Pin Current GPS
+                </button>
+              </div>
+
+              <GoogleSheetConfigSection
+                sheetUrl={sheetUrl}
+                onSheetUrlChange={setSheetUrl}
+                mapping={sheetMapping}
+                onMappingChange={setSheetMapping}
+                preview={sheetPreview}
+                onPreviewChange={setSheetPreview}
+                required={false}
+              />
+
+              <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
+                <button type="submit" disabled={savingSettings} className="ll-btn ll-btn-primary">
+                  {savingSettings ? 'Saving & Syncing...' : 'Save Settings & Sync'}
+                </button>
+                <button type="button" disabled={syncing} className="ll-btn ll-btn-secondary" onClick={() => void handleManualSync()}>
+                  <RefreshCw size={15} /> {syncing ? 'Syncing...' : 'Sync Now'}
+                </button>
+              </div>
+            </form>
           </div>
         ) : (
           <>
             {/* Summary Cards */}
             {activeTab === 'dashboard' && (
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '1rem', marginBottom: '2rem' }}>
-                <div style={{ background: '#ffffff', padding: '1.25rem', borderRadius: '0.5rem', border: '1px solid #e2e8f0' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <span style={{ fontSize: '0.8rem', fontWeight: 600, color: '#64748b' }}>BLOOD BATCHES (OWN FACILITY)</span>
-                    <Droplet size={18} color="#ef4444" />
+              <>
+                {sheetNotice && (
+                  <div style={{ marginBottom: '1rem', padding: '0.75rem 1rem', borderRadius: '0.5rem', background: '#eff6ff', border: '1px solid #bfdbfe', color: '#1e40af', fontSize: '0.85rem' }}>
+                    {sheetNotice}
                   </div>
-                  <div style={{ fontSize: '1.75rem', fontWeight: 800, color: '#0f172a', marginTop: '0.5rem' }}>
-                    {loadingInv ? '—' : bloodBatches.length}
+                )}
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '1rem', marginBottom: '2rem' }}>
+                  <div style={{ background: '#ffffff', padding: '1.25rem', borderRadius: '0.5rem', border: '1px solid #e2e8f0' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <span style={{ fontSize: '0.8rem', fontWeight: 600, color: '#64748b' }}>BLOOD BATCHES (SYNCED)</span>
+                      <Droplet size={18} color="#ef4444" />
+                    </div>
+                    <div style={{ fontSize: '1.75rem', fontWeight: 800, color: '#0f172a', marginTop: '0.5rem' }}>
+                      {loadingInv ? '—' : bloodBatches.length}
+                    </div>
+                    <Link to="/blood-inventory" style={{ fontSize: '0.8rem', color: '#0284c7', fontWeight: 600, textDecoration: 'none', display: 'inline-block', marginTop: '0.5rem' }}>
+                      View Blood Inventory →
+                    </Link>
                   </div>
-                  <Link to="/blood-inventory" style={{ fontSize: '0.8rem', color: '#0284c7', fontWeight: 600, textDecoration: 'none', display: 'inline-block', marginTop: '0.5rem' }}>
-                    Manage Blood Inventory →
-                  </Link>
-                </div>
 
-                <div style={{ background: '#ffffff', padding: '1.25rem', borderRadius: '0.5rem', border: '1px solid #e2e8f0' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <span style={{ fontSize: '0.8rem', fontWeight: 600, color: '#64748b' }}>MEDICINE BATCHES (OWN FACILITY)</span>
-                    <Pill size={18} color="#3b82f6" />
+                  <div style={{ background: '#ffffff', padding: '1.25rem', borderRadius: '0.5rem', border: '1px solid #e2e8f0' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <span style={{ fontSize: '0.8rem', fontWeight: 600, color: '#64748b' }}>MEDICINE BATCHES (SYNCED)</span>
+                      <Pill size={18} color="#3b82f6" />
+                    </div>
+                    <div style={{ fontSize: '1.75rem', fontWeight: 800, color: '#0f172a', marginTop: '0.5rem' }}>
+                      {loadingInv ? '—' : medBatches.length}
+                    </div>
                   </div>
-                  <div style={{ fontSize: '1.75rem', fontWeight: 800, color: '#0f172a', marginTop: '0.5rem' }}>
-                    {loadingInv ? '—' : medBatches.length}
+
+                  <div style={{ background: '#ffffff', padding: '1.25rem', borderRadius: '0.5rem', border: '1px solid #e2e8f0' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <span style={{ fontSize: '0.8rem', fontWeight: 600, color: '#64748b' }}>GOOGLE SHEETS SYNC</span>
+                      {facilitySheet?.isStale ? <AlertTriangle size={18} color="#f59e0b" /> : <RefreshCw size={18} color="#16a34a" />}
+                    </div>
+                    <div style={{ fontSize: '1rem', fontWeight: 700, color: '#0f172a', marginTop: '0.5rem' }}>
+                      {facilitySheet?.syncStatus || 'NEVER_SYNCED'}
+                    </div>
+                    <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: '0.25rem' }}>
+                      {facilitySheet?.lastSuccessfulSyncAt
+                        ? `Last synced: ${new Date(facilitySheet.lastSuccessfulSyncAt).toLocaleString()}`
+                        : 'Not synced yet'}
+                    </div>
+                    {facilitySheet?.lastSyncError && (
+                      <div style={{ fontSize: '0.74rem', color: '#dc2626', marginTop: '0.25rem' }}>
+                        {facilitySheet.lastSyncError}
+                      </div>
+                    )}
+                    <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.6rem', flexWrap: 'wrap' }}>
+                      <button
+                        type="button"
+                        className="ll-btn ll-btn-secondary"
+                        style={{ padding: '0.3rem 0.65rem', fontSize: '0.76rem' }}
+                        disabled={syncing}
+                        onClick={() => void handleManualSync()}
+                      >
+                        <RefreshCw size={13} /> {syncing ? 'Syncing...' : 'Sync Now'}
+                      </button>
+                      <Link to="/hospital-dashboard?tab=profile" style={{ fontSize: '0.78rem', color: '#0284c7', fontWeight: 600, textDecoration: 'none', alignSelf: 'center' }}>
+                        Configure Sheet →
+                      </Link>
+                    </div>
                   </div>
                 </div>
-              </div>
+              </>
             )}
 
             {/* Incoming Requests & Fulfilment */}

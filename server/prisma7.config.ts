@@ -7,8 +7,7 @@ export default defineConfig({
     path: "prisma/migrations",
   },
   datasource: {
-    url:
-      process.env["DATABASE_URL"] ||
-      "postgresql://postgres:NewPassword123@localhost:5432/lifelink_db?schema=public",
+    // Prefer DIRECT_URL for Prisma 7 CLI/migrations (required for Neon), falling back to DATABASE_URL
+    url: process.env["DIRECT_URL"] || process.env["DATABASE_URL"] || "",
   },
 });

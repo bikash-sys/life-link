@@ -18,6 +18,11 @@ export interface UserRecord {
   address?: string | null;
   approvalStatus?: HospitalApprovalStatus | null;
   rejectionReason?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  sheetUrl?: string | null;
+  sheetId?: string | null;
+  sheetMapping?: any;
   createdAt: Date;
   updatedAt: Date;
 }

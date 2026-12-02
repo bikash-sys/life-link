@@ -39,6 +39,14 @@ export class FacilityService {
     operatingHours: unknown;
     isVerified: boolean;
     managerUserId: string | null;
+    sheetUrl?: string | null;
+    sheetId?: string | null;
+    sheetMapping?: unknown;
+    syncStatus?: string | null;
+    lastSyncAt?: Date | null;
+    lastSuccessfulSyncAt?: Date | null;
+    lastSyncError?: string | null;
+    isStale?: boolean;
     createdAt: Date;
     updatedAt: Date;
   }): Facility {
@@ -63,6 +71,14 @@ export class FacilityService {
       operatingHours: record.operatingHours as OperatingHours | null,
       isVerified: record.isVerified,
       managerUserId: record.managerUserId,
+      sheetUrl: record.sheetUrl ?? null,
+      sheetId: record.sheetId ?? null,
+      sheetMapping: record.sheetMapping ?? null,
+      syncStatus: (record.syncStatus as Facility['syncStatus']) || 'NEVER_SYNCED',
+      lastSyncAt: record.lastSyncAt ?? null,
+      lastSuccessfulSyncAt: record.lastSuccessfulSyncAt ?? null,
+      lastSyncError: record.lastSyncError ?? null,
+      isStale: Boolean(record.isStale),
       createdAt: record.createdAt,
       updatedAt: record.updatedAt,
     };

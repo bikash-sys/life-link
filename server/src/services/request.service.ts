@@ -201,6 +201,44 @@ export class RequestService {
       medicineStrength = med.strength;
     }
 
+    // Revalidate current availability server-side for Google Sheets-linked facilities
+    if (RequestService.isPostgres() && facility.sheetUrl) {
+      const { googleSheetsService } = await import('./googleSheets.service.js');
+      await googleSheetsService
+        .syncFacilityFromSheet(facility.id, { throttleForSearch: true })
+        .catch(() => {});
+
+      const { MatchingService } = await import('./matching.service.js');
+      const matcher = new MatchingService();
+      if (input.requestType === 'BLOOD') {
+        const res = await matcher.matchBloodInventory({
+          bloodGroup: input.bloodGroup,
+          componentCode: componentCode || undefined,
+          quantity: input.quantity,
+          verifiedOnly: false,
+        });
+        const facMatch = res.matches.find((m) => m.facilityId === facility.id);
+        if (!facMatch || facMatch.totalAvailableUnits <= 0) {
+          throw new ConflictError(
+            'Selected hospital currently has no available stock for this blood request based on latest inventory sync.'
+          );
+        }
+      } else {
+        const res = await matcher.matchMedicineInventory({
+          medicineId: input.medicineId,
+          quantity: input.quantity,
+          allowPartial: true,
+          verifiedOnly: false,
+        });
+        const facMatch = res.matches.find((m) => m.facilityId === facility.id);
+        if (!facMatch || facMatch.totalAvailableUnits <= 0) {
+          throw new ConflictError(
+            'Selected hospital currently has no available stock for this medicine based on latest inventory sync.'
+          );
+        }
+      }
+    }
+
     const requestNumber = RequestService.generateRequestNumber();
     const expiresAt = input.expiresAt ? new Date(input.expiresAt) : null;
 

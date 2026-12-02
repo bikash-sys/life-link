@@ -7,17 +7,18 @@ let poolInstance: pg.Pool | null = null;
 
 export function getPrismaClient(): PrismaClient {
   if (!prismaInstance) {
-    const connectionString =
-      process.env.DATABASE_URL ||
-      'postgresql://postgres:NewPassword123@localhost:5432/lifelink_db?schema=public';
+    const connectionString = process.env.DATABASE_URL;
+    if (!connectionString) {
+      throw new Error(
+        'DATABASE_URL environment variable is not set. Configure server/.env with your Neon pooled PostgreSQL connection string.'
+      );
+    }
     poolInstance = new pg.Pool({ connectionString });
     const adapter = new PrismaPg(poolInstance);
     prismaInstance = new PrismaClient({ adapter });
   }
   return prismaInstance;
 }
-
-export const prisma = getPrismaClient();
 
 export async function disconnectPrisma(): Promise<void> {
   if (prismaInstance) {

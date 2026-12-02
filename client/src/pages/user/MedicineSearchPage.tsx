@@ -3,10 +3,12 @@ import { useNavigate } from 'react-router-dom';
 import { AppNavbar } from '../../components/common/AppNavbar';
 import { apiClient } from '../../api/client';
 import { Medicine } from '../../types/api';
-import { Pill, Search, MapPin, Building2, AlertTriangle, ArrowRight } from 'lucide-react';
+import { useGeolocation } from '../../hooks/useGeolocation';
+import { Pill, Search, MapPin, Building2, AlertTriangle, ArrowRight, Navigation } from 'lucide-react';
 
 export const MedicineSearchPage: React.FC = () => {
   const navigate = useNavigate();
+  const { coords, status: geoStatus, errorMessage: geoError, requestLocation } = useGeolocation();
   const [medicines, setMedicines] = useState<Medicine[]>([]);
   const [keyword, setKeyword] = useState('');
   const [selectedMedicineId, setSelectedMedicineId] = useState('');
@@ -55,11 +57,17 @@ export const MedicineSearchPage: React.FC = () => {
     setLoading(true);
     setError(null);
     try {
+      let activeCoords = coords;
+      if (!activeCoords && geoStatus === 'idle') {
+        activeCoords = await requestLocation();
+      }
       const data = await apiClient.checkMedicineAvailability({
         medicineId: selectedMedicineId,
         quantity,
         city: city.trim() || undefined,
         allowPartial: true,
+        latitude: activeCoords?.latitude,
+        longitude: activeCoords?.longitude,
       });
       setResults(data);
     } catch (err: any) {
@@ -95,31 +103,31 @@ export const MedicineSearchPage: React.FC = () => {
         </div>
 
         {/* Search Form */}
-        <div style={{ background: '#ffffff', padding: '1.5rem', borderRadius: '0.75rem', border: '1px solid #e2e8f0', marginBottom: '2rem', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
-          <form onSubmit={handleSearch} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '1rem', alignItems: 'flex-end' }}>
-            <div>
-              <label htmlFor="med-keyword" style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: '#334155', marginBottom: '0.35rem' }}>
-                Filter Catalog (Name / Generic / Strength)
+        <div className="panel-card">
+          <form onSubmit={handleSearch} className="form-grid">
+            <div className="form-field">
+              <label htmlFor="med-keyword" className="form-label">
+                Medicine Search (Name / Generic / Strength)
               </label>
               <input
                 id="med-keyword"
                 type="text"
+                className="form-control"
                 placeholder="e.g. Paracetamol, Insulin, 500mg"
                 value={keyword}
                 onChange={(e) => setKeyword(e.target.value)}
-                style={{ width: '100%', padding: '0.6rem', borderRadius: '0.375rem', border: '1px solid #cbd5e1', fontSize: '0.875rem' }}
               />
             </div>
 
-            <div>
-              <label htmlFor="med-select" style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: '#334155', marginBottom: '0.35rem' }}>
+            <div className="form-field">
+              <label htmlFor="med-select" className="form-label">
                 Select Medicine
               </label>
               <select
                 id="med-select"
+                className="form-select"
                 value={selectedMedicineId}
                 onChange={(e) => setSelectedMedicineId(e.target.value)}
-                style={{ width: '100%', padding: '0.6rem', borderRadius: '0.375rem', border: '1px solid #cbd5e1', fontSize: '0.875rem', background: '#ffffff', fontWeight: 600 }}
               >
                 {filteredMedicines.length === 0 ? (
                   <option value="">No matching medicines</option>
@@ -133,59 +141,71 @@ export const MedicineSearchPage: React.FC = () => {
               </select>
             </div>
 
-            <div>
-              <label htmlFor="med-qty" style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: '#334155', marginBottom: '0.35rem' }}>
+            <div className="form-field">
+              <label htmlFor="med-qty" className="form-label">
                 Quantity Required
               </label>
               <input
                 id="med-qty"
                 type="number"
+                className="form-control"
                 min={1}
                 max={500}
                 value={quantity}
                 onChange={(e) => setQuantity(Math.max(1, parseInt(e.target.value, 10) || 1))}
-                style={{ width: '100%', padding: '0.6rem', borderRadius: '0.375rem', border: '1px solid #cbd5e1', fontSize: '0.875rem' }}
               />
             </div>
 
-            <div>
-              <label htmlFor="med-city" style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: '#334155', marginBottom: '0.35rem' }}>
-                City (Optional)
+            <div className="form-field">
+              <label htmlFor="med-city" className="form-label">
+                City / Location (Optional)
               </label>
               <input
                 id="med-city"
                 type="text"
+                className="form-control"
                 placeholder="e.g. Mumbai, Bangalore"
                 value={city}
                 onChange={(e) => setCity(e.target.value)}
-                style={{ width: '100%', padding: '0.6rem', borderRadius: '0.375rem', border: '1px solid #cbd5e1', fontSize: '0.875rem' }}
               />
             </div>
 
-            <div>
+            <div className="form-field">
               <button
                 type="submit"
                 disabled={loading || !selectedMedicineId}
-                style={{
-                  width: '100%',
-                  padding: '0.65rem 1rem',
-                  borderRadius: '0.375rem',
-                  background: '#3b82f6',
-                  color: '#ffffff',
-                  border: 'none',
-                  fontWeight: 600,
-                  fontSize: '0.875rem',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '0.4rem',
-                }}
+                className="ll-btn ll-btn-primary"
+                style={{ width: '100%' }}
               >
                 <Search size={16} /> {loading ? 'Searching...' : 'Check Availability'}
               </button>
             </div>
           </form>
+
+          <div style={{ marginTop: '0.9rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem', fontSize: '0.82rem', color: '#475569' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+              <Navigation size={14} color={coords ? '#16a34a' : '#0284c7'} />
+              {coords ? (
+                <span style={{ color: '#166534', fontWeight: 600 }}>
+                  Using your current location to sort nearest hospitals first.
+                </span>
+              ) : geoError ? (
+                <span style={{ color: '#b45309' }}>{geoError}</span>
+              ) : (
+                <span>Enable location to sort matching hospitals nearest-first, or enter a city above.</span>
+              )}
+            </div>
+            {!coords && geoStatus !== 'denied' && (
+              <button
+                type="button"
+                className="ll-btn ll-btn-secondary"
+                onClick={() => void requestLocation()}
+                style={{ padding: '0.35rem 0.75rem', fontSize: '0.78rem' }}
+              >
+                <Navigation size={13} /> {geoStatus === 'requesting' ? 'Locating...' : 'Use My Location'}
+              </button>
+            )}
+          </div>
         </div>
 
         {error && (
@@ -272,7 +292,11 @@ export const MedicineSearchPage: React.FC = () => {
 
                         <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', fontSize: '0.82rem', color: '#64748b', flexWrap: 'wrap' }}>
                           <span style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
-                            <MapPin size={14} /> {m.city}, {m.state}
+                            <MapPin size={14} /> {m.address ? `${m.address}, ` : ''}{m.city}, {m.state}
+                          </span>
+                          <span>•</span>
+                          <span style={{ fontWeight: 600, color: m.distanceKm !== null ? '#0284c7' : '#64748b' }}>
+                            {m.distanceKm !== null && m.distanceKm !== undefined ? `${m.distanceKm} km away` : 'Distance unavailable'}
                           </span>
                           <span>•</span>
                           <span>
@@ -282,6 +306,14 @@ export const MedicineSearchPage: React.FC = () => {
                               ? 'Only partial availability found. You may still submit your request.'
                               : 'No current availability found.'}
                           </span>
+                        </div>
+                        <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: '0.25rem', display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                          {m.lastUpdated && <span>Last synced: {new Date(m.lastUpdated).toLocaleString()}</span>}
+                          {m.isStale && (
+                            <span style={{ color: '#b45309', background: '#fef3c7', padding: '0.1rem 0.4rem', borderRadius: '0.25rem', fontWeight: 600 }}>
+                              Sync delayed — verify with hospital
+                            </span>
+                          )}
                         </div>
                       </div>
 

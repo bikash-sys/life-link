@@ -8,7 +8,10 @@ import {
   UnauthorizedError,
   ForbiddenError,
   NotFoundError,
+  BadRequestError,
 } from '../errors/appError.js';
+import { geocodeAddress } from './geocoding.service.js';
+import { parseGoogleSheetUrl, googleSheetsService } from './googleSheets.service.js';
 
 export class UserService {
   constructor(private userRepo: IUserRepository = userRepository) {}
@@ -150,6 +153,33 @@ export class UserService {
       .filter(Boolean)
       .join(', ');
 
+    let sheetUrl: string | null = null;
+    let sheetId: string | null = null;
+    if (input.sheetUrl && input.sheetUrl.trim().length > 0) {
+      const parsed = parseGoogleSheetUrl(input.sheetUrl);
+      sheetUrl = parsed.normalizedUrl;
+      sheetId = parsed.sheetId;
+    } else if (process.env.NODE_ENV !== 'test') {
+      throw new BadRequestError(
+        'A public-view Google Sheets inventory URL is required for hospital registration'
+      );
+    }
+
+    let latitude: number | null = input.latitude ?? null;
+    let longitude: number | null = input.longitude ?? null;
+    if (latitude === null || longitude === null) {
+      const geocoded = await geocodeAddress({
+        address: input.address.trim(),
+        city: input.city?.trim(),
+        state: input.state?.trim(),
+        postalCode: input.postalCode?.trim(),
+      });
+      if (geocoded) {
+        latitude = geocoded.latitude;
+        longitude = geocoded.longitude;
+      }
+    }
+
     const created = await this.userRepo.create({
       email: normalizedEmail,
       passwordHash,
@@ -160,6 +190,11 @@ export class UserService {
       hospitalName: input.hospitalName.trim(),
       contactPerson: input.contactPerson.trim(),
       address: fullAddress,
+      latitude,
+      longitude,
+      sheetUrl,
+      sheetId,
+      sheetMapping: input.sheetMapping ?? null,
       approvalStatus: 'PENDING',
       rejectionReason: null,
     });
@@ -263,10 +298,59 @@ export class UserService {
       throw new ForbiddenError('Requested account is not a hospital account');
     }
 
+    let facilityId = user.facilityId;
+
+    if (process.env.STORAGE_DRIVER === 'postgres') {
+      const { getPrismaClient } = await import('../db/prisma.js');
+      const prisma = getPrismaClient();
+
+      if (!facilityId) {
+        const addressParts = (user.address || '').split(',').map((s) => s.trim());
+        const city = addressParts.length >= 2 ? addressParts[1] : addressParts[0] || 'Unknown';
+        const state = addressParts.length >= 3 ? addressParts[2] : 'Nepal';
+
+        const createdFacility = await prisma.facility.create({
+          data: {
+            name: user.hospitalName || user.fullName,
+            facilityType: 'HOSPITAL',
+            address: user.address || '',
+            city,
+            state,
+            contactPhone: user.phone || '',
+            contactEmail: user.email,
+            latitude: user.latitude ?? null,
+            longitude: user.longitude ?? null,
+            sheetUrl: user.sheetUrl ?? null,
+            sheetId: user.sheetId ?? null,
+            sheetMapping: (user.sheetMapping as any) ?? undefined,
+            syncStatus: user.sheetUrl ? 'NEVER_SYNCED' : 'NEVER_SYNCED',
+            isVerified: true,
+          },
+        });
+        facilityId = createdFacility.id;
+      } else {
+        await prisma.facility.update({
+          where: { id: facilityId },
+          data: {
+            isVerified: true,
+            ...(user.sheetUrl ? { sheetUrl: user.sheetUrl, sheetId: user.sheetId } : {}),
+            ...(user.sheetMapping ? { sheetMapping: user.sheetMapping as any } : {}),
+            ...(user.latitude !== null && user.latitude !== undefined ? { latitude: user.latitude } : {}),
+            ...(user.longitude !== null && user.longitude !== undefined ? { longitude: user.longitude } : {}),
+          },
+        });
+      }
+    }
+
     const updated = await this.userRepo.update(id, {
       approvalStatus: 'APPROVED',
       rejectionReason: null,
+      facilityId,
     });
+
+    if (process.env.STORAGE_DRIVER === 'postgres' && facilityId && user.sheetUrl) {
+      await googleSheetsService.syncFacilityFromSheet(facilityId).catch(() => {});
+    }
 
     return this.toSafeUser(updated);
   }

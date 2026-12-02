@@ -9,7 +9,7 @@
     "dev": "tsx watch src/index.ts",
     "build": "tsc",
     "start": "node dist/index.js",
-    "test": "vitest run --exclude 'tests/integration/**'",
+    "test": "STORAGE_DRIVER=in-memory vitest run --exclude 'tests/integration/**'",
     "test:integration": "STORAGE_DRIVER=postgres DATABASE_URL=postgresql://localhost:5432/lifelink_test_integration vitest run tests/integration",
     "typecheck": "tsc --noEmit",
     "prisma:generate": "prisma generate",

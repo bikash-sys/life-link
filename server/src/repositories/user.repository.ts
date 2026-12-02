@@ -47,6 +47,11 @@ export class InMemoryUserRepository implements IUserRepository {
       approvalStatus: userData.approvalStatus || (userData.role === 'HOSPITAL' ? 'PENDING' : 'APPROVED'),
       rejectionReason: userData.rejectionReason || null,
       status: userData.status || 'ACTIVE',
+      latitude: userData.latitude ?? null,
+      longitude: userData.longitude ?? null,
+      sheetUrl: userData.sheetUrl ?? null,
+      sheetId: userData.sheetId ?? null,
+      sheetMapping: userData.sheetMapping ?? null,
       createdAt: now,
       updatedAt: now,
     };
