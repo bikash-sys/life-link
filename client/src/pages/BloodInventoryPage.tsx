@@ -140,16 +140,16 @@ export const BloodInventoryPage: React.FC = () => {
   }, [batches, selectedGroup, selectedStatus, selectedComponent, searchQuery]);
 
   return (
-    <div style={{ minHeight: '100vh', background: '#f8fafc' }}>
+    <div style={{ minHeight: '100vh', background: 'transparent' }}>
       <AppNavbar />
 
       <main style={{ maxWidth: '1200px', margin: '2rem auto', padding: '0 1.5rem' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem', flexWrap: 'wrap', gap: '1rem' }}>
           <div>
-            <h1 style={{ fontSize: '1.75rem', fontWeight: 800, color: '#0f172a', margin: 0 }}>
+            <h1 style={{ fontSize: '1.75rem', fontWeight: 800, color: '#2c3530', margin: 0 }}>
               Blood Inventory
             </h1>
-            <p style={{ color: '#64748b', fontSize: '0.9rem', margin: '0.25rem 0 0' }}>
+            <p style={{ color: '#657166', fontSize: '0.9rem', margin: '0.25rem 0 0' }}>
               Live blood component batches, reservations, and expiry monitoring.
             </p>
           </div>
@@ -159,14 +159,14 @@ export const BloodInventoryPage: React.FC = () => {
               href={OFFICIAL_TEMPLATE_URL}
               target="_blank"
               rel="noopener noreferrer"
-              style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', padding: '0.5rem 0.85rem', borderRadius: '0.375rem', border: '1px solid #cbd5e1', background: '#f8fafc', fontWeight: 600, fontSize: '0.85rem', color: '#0f172a', textDecoration: 'none' }}
+              style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', padding: '0.5rem 0.85rem', borderRadius: '0.375rem', border: '1px solid #cfd6c4', background: '#f8f4ee', fontWeight: 600, fontSize: '0.85rem', color: '#2c3530', textDecoration: 'none' }}
             >
               Open LifeLink Inventory Template
             </a>
             <button
               type="button"
               onClick={() => void loadBatches()}
-              style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', padding: '0.5rem 0.85rem', borderRadius: '0.375rem', border: '1px solid #cbd5e1', background: '#ffffff', fontWeight: 600, fontSize: '0.85rem', cursor: 'pointer', color: '#475569' }}
+              style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', padding: '0.5rem 0.85rem', borderRadius: '0.375rem', border: '1px solid #cfd6c4', background: '#ffffff', fontWeight: 600, fontSize: '0.85rem', cursor: 'pointer', color: '#535f56' }}
             >
               <RefreshCw size={15} /> Refresh
             </button>
@@ -174,7 +174,7 @@ export const BloodInventoryPage: React.FC = () => {
               type="button"
               onClick={() => setIsAddModalOpen(true)}
               id="btn-add-blood-unit"
-              style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', padding: '0.5rem 0.95rem', borderRadius: '0.375rem', background: '#2563eb', color: '#ffffff', border: 'none', fontWeight: 600, fontSize: '0.85rem', cursor: 'pointer' }}
+              style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', padding: '0.5rem 0.95rem', borderRadius: '0.375rem', background: '#657166', color: '#ffffff', border: 'none', fontWeight: 600, fontSize: '0.85rem', cursor: 'pointer' }}
             >
               <Plus size={16} />
               <span>Add Blood Unit</span>
@@ -183,14 +183,14 @@ export const BloodInventoryPage: React.FC = () => {
         </div>
 
         {loadError && (
-          <div style={{ padding: '1rem', borderRadius: '0.5rem', background: '#fef2f2', border: '1px solid #fecaca', color: '#dc2626', marginBottom: '1rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div style={{ padding: '1rem', borderRadius: '0.5rem', background: '#fbeae3', border: '1px solid #f3c3b2', color: '#b8503a', marginBottom: '1rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <span>{loadError}</span>
-            <button onClick={() => void loadBatches()} style={{ background: '#dc2626', color: '#fff', border: 'none', padding: '0.35rem 0.75rem', borderRadius: '0.25rem', cursor: 'pointer', fontSize: '0.8rem' }}>Retry</button>
+            <button onClick={() => void loadBatches()} style={{ background: '#b8503a', color: '#fff', border: 'none', padding: '0.35rem 0.75rem', borderRadius: '0.25rem', cursor: 'pointer', fontSize: '0.8rem' }}>Retry</button>
           </div>
         )}
 
         {loading && (
-          <div style={{ padding: '2rem', textAlign: 'center', color: '#64748b' }}>Loading blood inventory from database...</div>
+          <div style={{ padding: '2rem', textAlign: 'center', color: '#657166' }}>Loading blood inventory from database...</div>
         )}
 
         {/* Clinical Session Feedback Banner */}

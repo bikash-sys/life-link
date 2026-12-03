@@ -113,18 +113,18 @@ export const RegisterPage: React.FC = () => {
   };
 
   return (
-    <div style={{ minHeight: '100vh', background: '#f8fafc', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1.5rem' }}>
-      <div style={{ width: '100%', maxWidth: '520px', background: '#ffffff', borderRadius: '0.75rem', border: '1px solid #e2e8f0', boxShadow: '0 4px 16px rgba(15, 23, 42, 0.06)', padding: '2rem' }}>
+    <div style={{ minHeight: '100vh', background: 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1.5rem' }}>
+      <div style={{ width: '100%', maxWidth: '520px', background: '#ffffff', borderRadius: '0.75rem', border: '1px solid #e2e6da', boxShadow: '0 4px 16px rgba(44, 53, 48, 0.06)', padding: '2rem' }}>
         {/* LifeLink Brand Header */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', marginBottom: '1.5rem' }}>
-          <div style={{ background: '#2563eb', color: '#ffffff', padding: '0.5rem', borderRadius: '0.5rem', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <div style={{ background: '#657166', color: '#ffffff', padding: '0.5rem', borderRadius: '0.5rem', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             <Activity size={22} />
           </div>
           <div>
-            <div style={{ fontWeight: 800, fontSize: '1.25rem', color: '#0f172a', letterSpacing: '-0.025em', lineHeight: 1.1 }}>
+            <div style={{ fontWeight: 800, fontSize: '1.25rem', color: '#2c3530', letterSpacing: '-0.025em', lineHeight: 1.1 }}>
               LifeLink
             </div>
-            <div style={{ fontSize: '0.75rem', color: '#64748b', fontWeight: 500 }}>
+            <div style={{ fontSize: '0.75rem', color: '#657166', fontWeight: 500 }}>
               Blood &amp; Essential Medicine Network
             </div>
           </div>
@@ -132,13 +132,13 @@ export const RegisterPage: React.FC = () => {
 
         {hospitalSubmitted ? (
           <div style={{ textAlign: 'center', padding: '1rem 0' }}>
-            <div style={{ width: '56px', height: '56px', borderRadius: '9999px', background: '#dcfce7', color: '#16a34a', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 1rem' }}>
+            <div style={{ width: '56px', height: '56px', borderRadius: '9999px', background: '#d3e6d5', color: '#5c8a66', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 1rem' }}>
               <CheckCircle2 size={28} />
             </div>
-            <h1 style={{ fontSize: '1.25rem', fontWeight: 800, color: '#0f172a', margin: '0 0 0.5rem' }}>
+            <h1 style={{ fontSize: '1.25rem', fontWeight: 800, color: '#2c3530', margin: '0 0 0.5rem' }}>
               Hospital registration submitted successfully.
             </h1>
-            <p style={{ fontSize: '0.875rem', color: '#475569', lineHeight: 1.55, marginBottom: '1.5rem' }}>
+            <p style={{ fontSize: '0.875rem', color: '#535f56', lineHeight: 1.55, marginBottom: '1.5rem' }}>
               Your application is pending administrator approval. You will be able to access hospital services once your registration has been approved.
             </p>
             <Link
@@ -148,7 +148,7 @@ export const RegisterPage: React.FC = () => {
                 width: '100%',
                 padding: '0.7rem 1rem',
                 borderRadius: '0.5rem',
-                background: '#2563eb',
+                background: '#657166',
                 color: '#ffffff',
                 fontWeight: 600,
                 fontSize: '0.875rem',
@@ -162,17 +162,17 @@ export const RegisterPage: React.FC = () => {
         ) : (
           <>
             <div style={{ marginBottom: '1.25rem' }}>
-              <h1 style={{ fontSize: '1.4rem', fontWeight: 800, color: '#0f172a', margin: '0 0 0.3rem' }}>
+              <h1 style={{ fontSize: '1.4rem', fontWeight: 800, color: '#2c3530', margin: '0 0 0.3rem' }}>
                 Create an Account
               </h1>
-              <p style={{ fontSize: '0.875rem', color: '#64748b', margin: 0 }}>
+              <p style={{ fontSize: '0.875rem', color: '#657166', margin: 0 }}>
                 Join LifeLink as a requester or register your healthcare facility.
               </p>
             </div>
 
             {/* Register As Selector */}
             <div style={{ marginBottom: '1.25rem' }}>
-              <span style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, color: '#334155', marginBottom: '0.45rem' }}>
+              <span style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, color: '#434e46', marginBottom: '0.45rem' }}>
                 Register as
               </span>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.65rem' }}>
@@ -182,9 +182,9 @@ export const RegisterPage: React.FC = () => {
                   style={{
                     padding: '0.65rem 0.75rem',
                     borderRadius: '0.5rem',
-                    border: registerAs === 'USER' ? '2px solid #2563eb' : '1px solid #cbd5e1',
-                    background: registerAs === 'USER' ? '#eff6ff' : '#ffffff',
-                    color: registerAs === 'USER' ? '#1d4ed8' : '#475569',
+                    border: registerAs === 'USER' ? '2px solid #657166' : '1px solid #cfd6c4',
+                    background: registerAs === 'USER' ? '#eaf0e8' : '#ffffff',
+                    color: registerAs === 'USER' ? '#545f55' : '#535f56',
                     fontWeight: 600,
                     fontSize: '0.85rem',
                     cursor: 'pointer',
@@ -202,9 +202,9 @@ export const RegisterPage: React.FC = () => {
                   style={{
                     padding: '0.65rem 0.75rem',
                     borderRadius: '0.5rem',
-                    border: registerAs === 'HOSPITAL' ? '2px solid #2563eb' : '1px solid #cbd5e1',
-                    background: registerAs === 'HOSPITAL' ? '#eff6ff' : '#ffffff',
-                    color: registerAs === 'HOSPITAL' ? '#1d4ed8' : '#475569',
+                    border: registerAs === 'HOSPITAL' ? '2px solid #657166' : '1px solid #cfd6c4',
+                    background: registerAs === 'HOSPITAL' ? '#eaf0e8' : '#ffffff',
+                    color: registerAs === 'HOSPITAL' ? '#545f55' : '#535f56',
                     fontWeight: 600,
                     fontSize: '0.85rem',
                     cursor: 'pointer',
@@ -228,9 +228,9 @@ export const RegisterPage: React.FC = () => {
                   gap: '0.5rem',
                   padding: '0.75rem 0.9rem',
                   borderRadius: '0.5rem',
-                  background: '#fef2f2',
-                  border: '1px solid #fecaca',
-                  color: '#b91c1c',
+                  background: '#fbeae3',
+                  border: '1px solid #f3c3b2',
+                  color: '#9f432f',
                   fontSize: '0.85rem',
                   marginBottom: '1.15rem',
                 }}
@@ -244,7 +244,7 @@ export const RegisterPage: React.FC = () => {
               {registerAs === 'USER' ? (
                 <>
                   <div style={{ marginBottom: '0.9rem' }}>
-                    <label htmlFor="reg-fullname" style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: '#334155', marginBottom: '0.3rem' }}>
+                    <label htmlFor="reg-fullname" style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: '#434e46', marginBottom: '0.3rem' }}>
                       Full Name
                     </label>
                     <input
@@ -255,14 +255,14 @@ export const RegisterPage: React.FC = () => {
                       placeholder="Enter your full name"
                       value={fullName}
                       onChange={(e) => setFullName(e.target.value)}
-                      style={{ width: '100%', padding: '0.58rem 0.75rem', borderRadius: '0.5rem', border: '1px solid #cbd5e1', fontSize: '0.875rem', boxSizing: 'border-box' }}
+                      style={{ width: '100%', padding: '0.58rem 0.75rem', borderRadius: '0.5rem', border: '1px solid #cfd6c4', fontSize: '0.875rem', boxSizing: 'border-box' }}
                     />
                   </div>
                 </>
               ) : (
                 <>
                   <div style={{ marginBottom: '0.9rem' }}>
-                    <label htmlFor="reg-hosp-name" style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: '#334155', marginBottom: '0.3rem' }}>
+                    <label htmlFor="reg-hosp-name" style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: '#434e46', marginBottom: '0.3rem' }}>
                       Hospital / Facility Name
                     </label>
                     <input
@@ -273,11 +273,11 @@ export const RegisterPage: React.FC = () => {
                       placeholder="e.g. City General Hospital"
                       value={hospitalName}
                       onChange={(e) => setHospitalName(e.target.value)}
-                      style={{ width: '100%', padding: '0.58rem 0.75rem', borderRadius: '0.5rem', border: '1px solid #cbd5e1', fontSize: '0.875rem', boxSizing: 'border-box' }}
+                      style={{ width: '100%', padding: '0.58rem 0.75rem', borderRadius: '0.5rem', border: '1px solid #cfd6c4', fontSize: '0.875rem', boxSizing: 'border-box' }}
                     />
                   </div>
                   <div style={{ marginBottom: '0.9rem' }}>
-                    <label htmlFor="reg-contact-person" style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: '#334155', marginBottom: '0.3rem' }}>
+                    <label htmlFor="reg-contact-person" style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: '#434e46', marginBottom: '0.3rem' }}>
                       Contact Person&apos;s Name
                     </label>
                     <input
@@ -288,7 +288,7 @@ export const RegisterPage: React.FC = () => {
                       placeholder="Primary coordinator name"
                       value={contactPerson}
                       onChange={(e) => setContactPerson(e.target.value)}
-                      style={{ width: '100%', padding: '0.58rem 0.75rem', borderRadius: '0.5rem', border: '1px solid #cbd5e1', fontSize: '0.875rem', boxSizing: 'border-box' }}
+                      style={{ width: '100%', padding: '0.58rem 0.75rem', borderRadius: '0.5rem', border: '1px solid #cfd6c4', fontSize: '0.875rem', boxSizing: 'border-box' }}
                     />
                   </div>
                 </>
@@ -296,7 +296,7 @@ export const RegisterPage: React.FC = () => {
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem', marginBottom: '0.9rem' }}>
                 <div>
-                  <label htmlFor="reg-email" style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: '#334155', marginBottom: '0.3rem' }}>
+                  <label htmlFor="reg-email" style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: '#434e46', marginBottom: '0.3rem' }}>
                     Email Address
                   </label>
                   <input
@@ -306,11 +306,11 @@ export const RegisterPage: React.FC = () => {
                     placeholder="you@example.com"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    style={{ width: '100%', padding: '0.58rem 0.75rem', borderRadius: '0.5rem', border: '1px solid #cbd5e1', fontSize: '0.875rem', boxSizing: 'border-box' }}
+                    style={{ width: '100%', padding: '0.58rem 0.75rem', borderRadius: '0.5rem', border: '1px solid #cfd6c4', fontSize: '0.875rem', boxSizing: 'border-box' }}
                   />
                 </div>
                 <div>
-                  <label htmlFor="reg-phone" style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: '#334155', marginBottom: '0.3rem' }}>
+                  <label htmlFor="reg-phone" style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: '#434e46', marginBottom: '0.3rem' }}>
                     Phone Number
                   </label>
                   <input
@@ -321,14 +321,14 @@ export const RegisterPage: React.FC = () => {
                     placeholder="+91 98XXXXXXXX"
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
-                    style={{ width: '100%', padding: '0.58rem 0.75rem', borderRadius: '0.5rem', border: '1px solid #cbd5e1', fontSize: '0.875rem', boxSizing: 'border-box' }}
+                    style={{ width: '100%', padding: '0.58rem 0.75rem', borderRadius: '0.5rem', border: '1px solid #cfd6c4', fontSize: '0.875rem', boxSizing: 'border-box' }}
                   />
                 </div>
               </div>
 
               {registerAs === 'USER' ? (
                 <div style={{ marginBottom: '0.9rem' }}>
-                  <label htmlFor="reg-user-city" style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: '#334155', marginBottom: '0.3rem' }}>
+                  <label htmlFor="reg-user-city" style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: '#434e46', marginBottom: '0.3rem' }}>
                     City / Location (Optional)
                   </label>
                   <input
@@ -337,13 +337,13 @@ export const RegisterPage: React.FC = () => {
                     placeholder="Your city"
                     value={userCity}
                     onChange={(e) => setUserCity(e.target.value)}
-                    style={{ width: '100%', padding: '0.58rem 0.75rem', borderRadius: '0.5rem', border: '1px solid #cbd5e1', fontSize: '0.875rem', boxSizing: 'border-box' }}
+                    style={{ width: '100%', padding: '0.58rem 0.75rem', borderRadius: '0.5rem', border: '1px solid #cfd6c4', fontSize: '0.875rem', boxSizing: 'border-box' }}
                   />
                 </div>
               ) : (
                 <>
                   <div style={{ marginBottom: '0.9rem' }}>
-                    <label htmlFor="reg-address" style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: '#334155', marginBottom: '0.3rem' }}>
+                    <label htmlFor="reg-address" style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: '#434e46', marginBottom: '0.3rem' }}>
                       Facility Address
                     </label>
                     <input
@@ -354,13 +354,13 @@ export const RegisterPage: React.FC = () => {
                       placeholder="Street address"
                       value={address}
                       onChange={(e) => setAddress(e.target.value)}
-                      style={{ width: '100%', padding: '0.58rem 0.75rem', borderRadius: '0.5rem', border: '1px solid #cbd5e1', fontSize: '0.875rem', boxSizing: 'border-box' }}
+                      style={{ width: '100%', padding: '0.58rem 0.75rem', borderRadius: '0.5rem', border: '1px solid #cfd6c4', fontSize: '0.875rem', boxSizing: 'border-box' }}
                     />
                   </div>
 
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '0.65rem', marginBottom: '0.9rem' }}>
                     <div>
-                      <label htmlFor="reg-city" style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: '#334155', marginBottom: '0.3rem' }}>
+                      <label htmlFor="reg-city" style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: '#434e46', marginBottom: '0.3rem' }}>
                         City
                       </label>
                       <input
@@ -370,11 +370,11 @@ export const RegisterPage: React.FC = () => {
                         placeholder="City"
                         value={city}
                         onChange={(e) => setCity(e.target.value)}
-                        style={{ width: '100%', padding: '0.58rem 0.65rem', borderRadius: '0.5rem', border: '1px solid #cbd5e1', fontSize: '0.85rem', boxSizing: 'border-box' }}
+                        style={{ width: '100%', padding: '0.58rem 0.65rem', borderRadius: '0.5rem', border: '1px solid #cfd6c4', fontSize: '0.85rem', boxSizing: 'border-box' }}
                       />
                     </div>
                     <div>
-                      <label htmlFor="reg-state" style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: '#334155', marginBottom: '0.3rem' }}>
+                      <label htmlFor="reg-state" style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: '#434e46', marginBottom: '0.3rem' }}>
                         State
                       </label>
                       <input
@@ -384,11 +384,11 @@ export const RegisterPage: React.FC = () => {
                         placeholder="State"
                         value={state}
                         onChange={(e) => setState(e.target.value)}
-                        style={{ width: '100%', padding: '0.58rem 0.65rem', borderRadius: '0.5rem', border: '1px solid #cbd5e1', fontSize: '0.85rem', boxSizing: 'border-box' }}
+                        style={{ width: '100%', padding: '0.58rem 0.65rem', borderRadius: '0.5rem', border: '1px solid #cfd6c4', fontSize: '0.85rem', boxSizing: 'border-box' }}
                       />
                     </div>
                     <div>
-                      <label htmlFor="reg-postal" style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: '#334155', marginBottom: '0.3rem' }}>
+                      <label htmlFor="reg-postal" style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: '#434e46', marginBottom: '0.3rem' }}>
                         Postal Code
                       </label>
                       <input
@@ -398,16 +398,16 @@ export const RegisterPage: React.FC = () => {
                         placeholder="Postal code"
                         value={postalCode}
                         onChange={(e) => setPostalCode(e.target.value)}
-                        style={{ width: '100%', padding: '0.58rem 0.65rem', borderRadius: '0.5rem', border: '1px solid #cbd5e1', fontSize: '0.85rem', boxSizing: 'border-box' }}
+                        style={{ width: '100%', padding: '0.58rem 0.65rem', borderRadius: '0.5rem', border: '1px solid #cfd6c4', fontSize: '0.85rem', boxSizing: 'border-box' }}
                       />
                     </div>
                   </div>
 
                   {/* Hospital Coordinates Confirmation */}
-                  <div style={{ border: '1px solid #e2e8f0', borderRadius: '0.5rem', padding: '0.75rem', background: '#f8fafc', marginBottom: '0.9rem' }}>
+                  <div style={{ border: '1px solid #e2e6da', borderRadius: '0.5rem', padding: '0.75rem', background: '#f8f4ee', marginBottom: '0.9rem' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.4rem', marginBottom: '0.5rem' }}>
-                      <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#334155', display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
-                        <MapPin size={14} color="#0284c7" /> Hospital Location Coordinates
+                      <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#434e46', display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
+                        <MapPin size={14} color="#2e6e7b" /> Hospital Location Coordinates
                       </span>
                       <div style={{ display: 'flex', gap: '0.4rem' }}>
                         <button
@@ -454,7 +454,7 @@ export const RegisterPage: React.FC = () => {
                         placeholder="Latitude (e.g. 27.7172)"
                         value={latitude}
                         onChange={(e) => setLatitude(e.target.value)}
-                        style={{ width: '100%', padding: '0.5rem 0.65rem', borderRadius: '0.45rem', border: '1px solid #cbd5e1', fontSize: '0.82rem', boxSizing: 'border-box', background: '#ffffff' }}
+                        style={{ width: '100%', padding: '0.5rem 0.65rem', borderRadius: '0.45rem', border: '1px solid #cfd6c4', fontSize: '0.82rem', boxSizing: 'border-box', background: '#ffffff' }}
                       />
                       <input
                         id="reg-lon"
@@ -463,7 +463,7 @@ export const RegisterPage: React.FC = () => {
                         placeholder="Longitude (e.g. 85.3240)"
                         value={longitude}
                         onChange={(e) => setLongitude(e.target.value)}
-                        style={{ width: '100%', padding: '0.5rem 0.65rem', borderRadius: '0.45rem', border: '1px solid #cbd5e1', fontSize: '0.82rem', boxSizing: 'border-box', background: '#ffffff' }}
+                        style={{ width: '100%', padding: '0.5rem 0.65rem', borderRadius: '0.45rem', border: '1px solid #cfd6c4', fontSize: '0.82rem', boxSizing: 'border-box', background: '#ffffff' }}
                       />
                     </div>
                   </div>
@@ -482,7 +482,7 @@ export const RegisterPage: React.FC = () => {
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem', marginBottom: '1.25rem' }}>
                 <div>
-                  <label htmlFor="reg-password" style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: '#334155', marginBottom: '0.3rem' }}>
+                  <label htmlFor="reg-password" style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: '#434e46', marginBottom: '0.3rem' }}>
                     Password
                   </label>
                   <div style={{ position: 'relative' }}>
@@ -494,20 +494,20 @@ export const RegisterPage: React.FC = () => {
                       placeholder="Min 8 chars, A-z & 0-9"
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
-                      style={{ width: '100%', padding: '0.58rem 2.2rem 0.58rem 0.75rem', borderRadius: '0.5rem', border: '1px solid #cbd5e1', fontSize: '0.85rem', boxSizing: 'border-box' }}
+                      style={{ width: '100%', padding: '0.58rem 2.2rem 0.58rem 0.75rem', borderRadius: '0.5rem', border: '1px solid #cfd6c4', fontSize: '0.85rem', boxSizing: 'border-box' }}
                     />
                     <button
                       type="button"
                       onClick={() => setShowPassword((prev) => !prev)}
                       aria-label={showPassword ? 'Hide password' : 'Show password'}
-                      style={{ position: 'absolute', right: '0.55rem', top: '50%', transform: 'translateY(-50%)', background: 'transparent', border: 'none', color: '#64748b', cursor: 'pointer', display: 'flex' }}
+                      style={{ position: 'absolute', right: '0.55rem', top: '50%', transform: 'translateY(-50%)', background: 'transparent', border: 'none', color: '#657166', cursor: 'pointer', display: 'flex' }}
                     >
                       {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
                     </button>
                   </div>
                 </div>
                 <div>
-                  <label htmlFor="reg-confirm-password" style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: '#334155', marginBottom: '0.3rem' }}>
+                  <label htmlFor="reg-confirm-password" style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: '#434e46', marginBottom: '0.3rem' }}>
                     Confirm Password
                   </label>
                   <input
@@ -518,7 +518,7 @@ export const RegisterPage: React.FC = () => {
                     placeholder="Re-enter password"
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
-                    style={{ width: '100%', padding: '0.58rem 0.75rem', borderRadius: '0.5rem', border: '1px solid #cbd5e1', fontSize: '0.85rem', boxSizing: 'border-box' }}
+                    style={{ width: '100%', padding: '0.58rem 0.75rem', borderRadius: '0.5rem', border: '1px solid #cfd6c4', fontSize: '0.85rem', boxSizing: 'border-box' }}
                   />
                 </div>
               </div>
@@ -530,7 +530,7 @@ export const RegisterPage: React.FC = () => {
                   width: '100%',
                   padding: '0.7rem 1rem',
                   borderRadius: '0.5rem',
-                  background: '#2563eb',
+                  background: '#657166',
                   color: '#ffffff',
                   border: 'none',
                   fontWeight: 600,
@@ -554,9 +554,9 @@ export const RegisterPage: React.FC = () => {
             {registerAs === 'USER' && (
               <div style={{ marginTop: '1.15rem' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '0.9rem' }}>
-                  <div style={{ flex: 1, height: '1px', background: '#e2e8f0' }} />
-                  <span style={{ fontSize: '0.75rem', color: '#64748b', fontWeight: 600 }}>OR</span>
-                  <div style={{ flex: 1, height: '1px', background: '#e2e8f0' }} />
+                  <div style={{ flex: 1, height: '1px', background: '#e2e6da' }} />
+                  <span style={{ fontSize: '0.75rem', color: '#657166', fontWeight: 600 }}>OR</span>
+                  <div style={{ flex: 1, height: '1px', background: '#e2e6da' }} />
                 </div>
                 <GoogleSignInButton
                   mode="signup"
@@ -566,9 +566,9 @@ export const RegisterPage: React.FC = () => {
               </div>
             )}
 
-            <div style={{ marginTop: '1.5rem', paddingTop: '1.25rem', borderTop: '1px solid #e2e8f0', textAlign: 'center', fontSize: '0.875rem', color: '#475569' }}>
+            <div style={{ marginTop: '1.5rem', paddingTop: '1.25rem', borderTop: '1px solid #e2e6da', textAlign: 'center', fontSize: '0.875rem', color: '#535f56' }}>
               Already have an account?{' '}
-              <Link to="/login" style={{ color: '#2563eb', fontWeight: 600, textDecoration: 'none' }}>
+              <Link to="/login" style={{ color: '#657166', fontWeight: 600, textDecoration: 'none' }}>
                 Login
               </Link>
             </div>

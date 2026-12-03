@@ -30,7 +30,7 @@ export const UserDashboardPage: React.FC = () => {
   const fulfilledCount = myRequests.filter((r) => r.status === 'FULFILLED').length;
 
   return (
-    <div style={{ minHeight: '100vh', background: '#f8fafc' }}>
+    <div style={{ minHeight: '100vh', background: 'transparent' }}>
       <AppNavbar />
 
       <main style={{ maxWidth: '1100px', margin: '2rem auto', padding: '0 1.5rem' }}>
@@ -38,9 +38,9 @@ export const UserDashboardPage: React.FC = () => {
         <div
           style={{
             background: '#ffffff',
-            color: '#0f172a',
+            color: '#2c3530',
             borderRadius: '0.75rem',
-            border: '1px solid #e2e8f0',
+            border: '1px solid #e2e6da',
             padding: '1.75rem',
             marginBottom: '1.75rem',
             boxShadow: '0 1px 3px rgba(0, 0, 0, 0.04)',
@@ -49,7 +49,7 @@ export const UserDashboardPage: React.FC = () => {
           <h1 style={{ fontSize: '1.65rem', fontWeight: 800, margin: '0 0 0.4rem' }}>
             Welcome back, {user?.fullName || user?.name || 'Requester'}
           </h1>
-          <p style={{ color: '#64748b', fontSize: '0.92rem', margin: '0 0 1.25rem', maxWidth: '650px' }}>
+          <p style={{ color: '#657166', fontSize: '0.92rem', margin: '0 0 1.25rem', maxWidth: '650px' }}>
             Search real-time blood and essential medicine availability across verified hospitals, raise requests, and track fulfillment progress.
           </p>
 
@@ -60,7 +60,7 @@ export const UserDashboardPage: React.FC = () => {
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: '0.45rem',
-                background: '#2563eb',
+                background: '#657166',
                 color: '#ffffff',
                 padding: '0.6rem 1.15rem',
                 borderRadius: '0.5rem',
@@ -78,8 +78,8 @@ export const UserDashboardPage: React.FC = () => {
                 alignItems: 'center',
                 gap: '0.45rem',
                 background: '#ffffff',
-                color: '#2563eb',
-                border: '1px solid #bfdbfe',
+                color: '#657166',
+                border: '1px solid #cfd6c4',
                 padding: '0.6rem 1.15rem',
                 borderRadius: '0.5rem',
                 fontWeight: 600,
@@ -95,9 +95,9 @@ export const UserDashboardPage: React.FC = () => {
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: '0.45rem',
-                background: '#f8fafc',
-                color: '#0f172a',
-                border: '1px solid #cbd5e1',
+                background: '#f8f4ee',
+                color: '#2c3530',
+                border: '1px solid #cfd6c4',
                 padding: '0.6rem 1.15rem',
                 borderRadius: '0.5rem',
                 fontWeight: 600,
@@ -112,47 +112,47 @@ export const UserDashboardPage: React.FC = () => {
 
         {/* Quick Stats Grid */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1rem', marginBottom: '2rem' }}>
-          <div style={{ background: '#ffffff', padding: '1.25rem', borderRadius: '0.5rem', border: '1px solid #e2e8f0' }}>
+          <div style={{ background: '#ffffff', padding: '1.25rem', borderRadius: '0.5rem', border: '1px solid #e2e6da' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span style={{ fontSize: '0.8rem', fontWeight: 600, color: '#64748b' }}>TOTAL MY REQUESTS</span>
-              <Activity size={18} color="#64748b" />
+              <span style={{ fontSize: '0.8rem', fontWeight: 600, color: '#657166' }}>TOTAL MY REQUESTS</span>
+              <Activity size={18} color="#657166" />
             </div>
-            <div style={{ fontSize: '1.75rem', fontWeight: 800, color: '#0f172a', marginTop: '0.5rem' }}>
+            <div style={{ fontSize: '1.75rem', fontWeight: 800, color: '#2c3530', marginTop: '0.5rem' }}>
               {loading ? '—' : myRequests.length}
             </div>
           </div>
 
-          <div style={{ background: '#ffffff', padding: '1.25rem', borderRadius: '0.5rem', border: '1px solid #e2e8f0' }}>
+          <div style={{ background: '#ffffff', padding: '1.25rem', borderRadius: '0.5rem', border: '1px solid #e2e6da' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span style={{ fontSize: '0.8rem', fontWeight: 600, color: '#eab308' }}>PENDING REQUESTS</span>
-              <Clock size={18} color="#eab308" />
+              <span style={{ fontSize: '0.8rem', fontWeight: 600, color: '#d9a15c' }}>PENDING Request</span>
+              <Clock size={18} color="#d9a15c" />
             </div>
-            <div style={{ fontSize: '1.75rem', fontWeight: 800, color: '#0f172a', marginTop: '0.5rem' }}>
+            <div style={{ fontSize: '1.75rem', fontWeight: 800, color: '#2c3530', marginTop: '0.5rem' }}>
               {loading ? '—' : pendingCount}
             </div>
           </div>
 
-          <div style={{ background: '#ffffff', padding: '1.25rem', borderRadius: '0.5rem', border: '1px solid #e2e8f0' }}>
+          <div style={{ background: '#ffffff', padding: '1.25rem', borderRadius: '0.5rem', border: '1px solid #e2e6da' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span style={{ fontSize: '0.8rem', fontWeight: 600, color: '#16a34a' }}>COMPLETED REQUESTS</span>
-              <ShieldCheck size={18} color="#16a34a" />
+              <span style={{ fontSize: '0.8rem', fontWeight: 600, color: '#5c8a66' }}>COMPLETED REQUESTS</span>
+              <ShieldCheck size={18} color="#5c8a66" />
             </div>
-            <div style={{ fontSize: '1.75rem', fontWeight: 800, color: '#0f172a', marginTop: '0.5rem' }}>
+            <div style={{ fontSize: '1.75rem', fontWeight: 800, color: '#2c3530', marginTop: '0.5rem' }}>
               {loading ? '—' : fulfilledCount}
             </div>
           </div>
         </div>
 
         {/* Recent Requests Section */}
-        <div style={{ background: '#ffffff', borderRadius: '0.5rem', border: '1px solid #e2e8f0', padding: '1.5rem' }}>
+        <div style={{ background: '#ffffff', borderRadius: '0.5rem', border: '1px solid #e2e6da', padding: '1.5rem' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
-            <h2 style={{ fontSize: '1.15rem', fontWeight: 700, color: '#0f172a', margin: 0 }}>Recent Request History</h2>
+            <h2 style={{ fontSize: '1.15rem', fontWeight: 700, color: '#2c3530', margin: 0 }}>Recent Request History</h2>
             <Link
               to="/my-requests"
               style={{
                 fontSize: '0.85rem',
                 fontWeight: 600,
-                color: '#ef4444',
+                color: '#d0694f',
                 textDecoration: 'none',
                 display: 'flex',
                 alignItems: 'center',
@@ -164,14 +164,14 @@ export const UserDashboardPage: React.FC = () => {
           </div>
 
           {error ? (
-            <div style={{ padding: '1.5rem', textAlign: 'center', color: '#dc2626' }}>
+            <div style={{ padding: '1.5rem', textAlign: 'center', color: '#b8503a' }}>
               <p>{error}</p>
-              <button onClick={loadMyRequests} style={{ padding: '0.4rem 0.9rem', background: '#dc2626', color: '#fff', border: 'none', borderRadius: '0.375rem', cursor: 'pointer' }}>Retry</button>
+              <button onClick={loadMyRequests} style={{ padding: '0.4rem 0.9rem', background: '#b8503a', color: '#fff', border: 'none', borderRadius: '0.375rem', cursor: 'pointer' }}>Retry</button>
             </div>
           ) : loading ? (
-            <div style={{ padding: '2rem', textAlign: 'center', color: '#64748b' }}>Loading your requests...</div>
+            <div style={{ padding: '2rem', textAlign: 'center', color: '#657166' }}>Loading your requests...</div>
           ) : myRequests.length === 0 ? (
-            <div style={{ padding: '2.5rem', textAlign: 'center', color: '#64748b' }}>
+            <div style={{ padding: '2.5rem', textAlign: 'center', color: '#657166' }}>
               <p style={{ margin: '0 0 1rem' }}>You have not submitted any blood or medicine requests yet.</p>
               <Link
                 to="/availability/blood"
@@ -181,8 +181,8 @@ export const UserDashboardPage: React.FC = () => {
                   gap: '0.4rem',
                   padding: '0.5rem 1rem',
                   borderRadius: '0.375rem',
-                  background: '#fef2f2',
-                  color: '#dc2626',
+                  background: '#fbeae3',
+                  color: '#b8503a',
                   fontWeight: 600,
                   fontSize: '0.85rem',
                   textDecoration: 'none',
@@ -195,7 +195,7 @@ export const UserDashboardPage: React.FC = () => {
             <div style={{ overflowX: 'auto' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.85rem' }}>
                 <thead>
-                  <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0', color: '#64748b', fontSize: '0.75rem' }}>
+                  <tr style={{ background: '#f8f4ee', borderBottom: '1px solid #e2e6da', color: '#657166', fontSize: '0.75rem' }}>
                     <th style={{ padding: '0.65rem 0.75rem' }}>REQUEST #</th>
                     <th style={{ padding: '0.65rem 0.75rem' }}>TYPE</th>
                     <th style={{ padding: '0.65rem 0.75rem' }}>QUANTITY</th>
@@ -208,7 +208,7 @@ export const UserDashboardPage: React.FC = () => {
                   {myRequests.slice(0, 5).map((r) => {
                     const qty = r.items?.[0]?.quantityRequested || 1;
                     return (
-                      <tr key={r.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                      <tr key={r.id} style={{ borderBottom: '1px solid #f2f5ef' }}>
                         <td style={{ padding: '0.75rem', fontFamily: 'monospace', fontSize: '0.78rem' }}>{r.requestNumber || r.id.substring(0, 8)}</td>
                         <td style={{ padding: '0.75rem', fontWeight: 600 }}>{r.requestType}</td>
                         <td style={{ padding: '0.75rem' }}>{qty} units</td>
@@ -220,8 +220,8 @@ export const UserDashboardPage: React.FC = () => {
                               borderRadius: '0.2rem',
                               fontSize: '0.7rem',
                               fontWeight: 700,
-                              background: r.urgency === 'CRITICAL' ? '#fee2e2' : r.urgency === 'URGENT' ? '#ffedd5' : '#f1f5f9',
-                              color: r.urgency === 'CRITICAL' ? '#b91c1c' : r.urgency === 'URGENT' ? '#c2410c' : '#475569',
+                              background: r.urgency === 'CRITICAL' ? '#f8dcd1' : r.urgency === 'URGENT' ? '#fde8d3' : '#f2f5ef',
+                              color: r.urgency === 'CRITICAL' ? '#9f432f' : r.urgency === 'URGENT' ? '#b5603a' : '#535f56',
                             }}
                           >
                             {r.urgency}
@@ -235,14 +235,14 @@ export const UserDashboardPage: React.FC = () => {
                               borderRadius: '0.25rem',
                               fontSize: '0.7rem',
                               fontWeight: 700,
-                              background: r.status === 'FULFILLED' ? '#dcfce7' : r.status === 'PENDING' ? '#fef9c3' : '#f1f5f9',
-                              color: r.status === 'FULFILLED' ? '#166534' : r.status === 'PENDING' ? '#854d0e' : '#475569',
+                              background: r.status === 'FULFILLED' ? '#d3e6d5' : r.status === 'PENDING' ? '#fdf3e6' : '#f2f5ef',
+                              color: r.status === 'FULFILLED' ? '#3e6648' : r.status === 'PENDING' ? '#7c5a25' : '#535f56',
                             }}
                           >
                             {r.status}
                           </span>
                         </td>
-                        <td style={{ padding: '0.75rem', color: '#64748b' }}>{new Date(r.createdAt).toLocaleDateString()}</td>
+                        <td style={{ padding: '0.75rem', color: '#657166' }}>{new Date(r.createdAt).toLocaleDateString()}</td>
                       </tr>
                     );
                   })}

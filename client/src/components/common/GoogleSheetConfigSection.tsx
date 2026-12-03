@@ -46,10 +46,10 @@ export const GoogleSheetConfigSection: React.FC<GoogleSheetConfigSectionProps> =
   return (
     <div
       style={{
-        border: '1px solid #cbd5e1',
+        border: '1px solid #cfd6c4',
         borderRadius: '0.6rem',
         padding: '1rem',
-        background: '#f8fafc',
+        background: '#f8f4ee',
         marginBottom: '1rem',
       }}
     >
@@ -69,11 +69,11 @@ export const GoogleSheetConfigSection: React.FC<GoogleSheetConfigSectionProps> =
             alignItems: 'center',
             gap: '0.45rem',
             fontWeight: 700,
-            color: '#0f172a',
+            color: '#2c3530',
             fontSize: '0.95rem',
           }}
         >
-          <FileSpreadsheet size={18} color="#16a34a" />
+          <FileSpreadsheet size={18} color="#5c8a66" />
           Hospital Google Sheets Inventory {required ? '*' : ''}
         </div>
 
@@ -96,22 +96,22 @@ export const GoogleSheetConfigSection: React.FC<GoogleSheetConfigSectionProps> =
         </a>
       </div>
 
-      <p style={{ fontSize: '0.82rem', color: '#334155', margin: '0 0 0.65rem', lineHeight: 1.5 }}>
+      <p style={{ fontSize: '0.82rem', color: '#434e46', margin: '0 0 0.65rem', lineHeight: 1.5 }}>
         Use the official LifeLink inventory sheet. Make your own copy, update it with your hospital&apos;s actual stock, enable Viewer access for anyone with the link, and paste your copied sheet link below. LifeLink will automatically synchronize your inventory.
       </p>
 
       <div
         style={{
           background: '#ffffff',
-          border: '1px solid #e2e8f0',
+          border: '1px solid #e2e6da',
           borderRadius: '0.45rem',
           padding: '0.75rem 0.9rem',
           marginBottom: '0.85rem',
           fontSize: '0.79rem',
-          color: '#475569',
+          color: '#535f56',
         }}
       >
-        <strong style={{ color: '#0f172a', display: 'block', marginBottom: '0.35rem' }}>
+        <strong style={{ color: '#2c3530', display: 'block', marginBottom: '0.35rem' }}>
           How to set up your hospital&apos;s copy:
         </strong>
         <ol style={{ margin: 0, paddingLeft: '1.2rem', lineHeight: 1.55 }}>
@@ -157,9 +157,9 @@ export const GoogleSheetConfigSection: React.FC<GoogleSheetConfigSectionProps> =
         <div
           role="alert"
           style={{
-            background: '#fef2f2',
-            border: '1px solid #fecaca',
-            color: '#dc2626',
+            background: '#fbeae3',
+            border: '1px solid #f3c3b2',
+            color: '#b8503a',
             borderRadius: '0.4rem',
             padding: '0.6rem 0.75rem',
             fontSize: '0.8rem',
@@ -174,7 +174,7 @@ export const GoogleSheetConfigSection: React.FC<GoogleSheetConfigSectionProps> =
         <div
           style={{
             background: '#ffffff',
-            border: '1px solid #e2e8f0',
+            border: '1px solid #e2e6da',
             borderRadius: '0.5rem',
             padding: '0.85rem',
             fontSize: '0.8rem',
@@ -185,7 +185,7 @@ export const GoogleSheetConfigSection: React.FC<GoogleSheetConfigSectionProps> =
               display: 'flex',
               alignItems: 'center',
               gap: '0.4rem',
-              color: '#166534',
+              color: '#3e6648',
               fontWeight: 700,
               marginBottom: '0.5rem',
             }}
@@ -198,9 +198,9 @@ export const GoogleSheetConfigSection: React.FC<GoogleSheetConfigSectionProps> =
           {preview.warnings.length > 0 && (
             <div
               style={{
-                background: '#fffbeb',
-                border: '1px solid #fde68a',
-                color: '#92400e',
+                background: '#fdf3e6',
+                border: '1px solid #f2d3a8',
+                color: '#7c5a25',
                 padding: '0.55rem 0.7rem',
                 borderRadius: '0.35rem',
                 marginBottom: '0.6rem',
@@ -220,9 +220,9 @@ export const GoogleSheetConfigSection: React.FC<GoogleSheetConfigSectionProps> =
           {preview.invalidRows.length > 0 && (
             <div
               style={{
-                background: '#fef2f2',
-                border: '1px solid #fecaca',
-                color: '#991b1b',
+                background: '#fbeae3',
+                border: '1px solid #f3c3b2',
+                color: '#8c3a27',
                 padding: '0.55rem 0.7rem',
                 borderRadius: '0.35rem',
                 marginBottom: '0.6rem',
@@ -244,7 +244,7 @@ export const GoogleSheetConfigSection: React.FC<GoogleSheetConfigSectionProps> =
           {preview.bloodRows.filter((b) => !b.isExpired).length > 0 && (
             <div style={{ marginBottom: '0.5rem' }}>
               <strong>In-Date Blood Inventory ({preview.summary.validBloodRows} rows, {preview.summary.totalBloodUnits} units):</strong>
-              <ul style={{ margin: '0.25rem 0 0', paddingLeft: '1.1rem', color: '#334155', maxHeight: '150px', overflowY: 'auto' }}>
+              <ul style={{ margin: '0.25rem 0 0', paddingLeft: '1.1rem', color: '#434e46', maxHeight: '150px', overflowY: 'auto' }}>
                 {preview.bloodRows.filter((b) => !b.isExpired).map((b, i) => (
                   <li key={i}>
                     Row {b.rowNumber}: {b.bloodGroup} ({b.componentCode}) — {b.unitsAvailable} {b.unit} (exp: {b.expiryDate})
@@ -257,7 +257,7 @@ export const GoogleSheetConfigSection: React.FC<GoogleSheetConfigSectionProps> =
           {preview.medicineRows.filter((m) => !m.isExpired).length > 0 && (
             <div style={{ marginBottom: '0.5rem' }}>
               <strong>In-Date Medicine Inventory ({preview.summary.validMedicineRows} rows, {preview.summary.totalMedicineUnits} units):</strong>
-              <ul style={{ margin: '0.25rem 0 0', paddingLeft: '1.1rem', color: '#334155', maxHeight: '150px', overflowY: 'auto' }}>
+              <ul style={{ margin: '0.25rem 0 0', paddingLeft: '1.1rem', color: '#434e46', maxHeight: '150px', overflowY: 'auto' }}>
                 {preview.medicineRows.filter((m) => !m.isExpired).map((m, i) => (
                   <li key={i}>
                     Row {m.rowNumber}: {m.medicineName} ({m.genericName} {m.strength} • {m.dosageForm}) — {m.quantity} {m.unit} (exp: {m.expiryDate})
@@ -268,7 +268,7 @@ export const GoogleSheetConfigSection: React.FC<GoogleSheetConfigSectionProps> =
           )}
 
           {preview.summary.expiredRows > 0 && (
-            <div style={{ background: '#f1f5f9', border: '1px solid #cbd5e1', borderRadius: '0.35rem', padding: '0.5rem 0.65rem', color: '#475569' }}>
+            <div style={{ background: '#f2f5ef', border: '1px solid #cfd6c4', borderRadius: '0.35rem', padding: '0.5rem 0.65rem', color: '#535f56' }}>
               <strong>Expired Stock Excluded ({preview.summary.expiredRows} rows — not available for requests):</strong>
               <ul style={{ margin: '0.25rem 0 0', paddingLeft: '1.1rem', maxHeight: '120px', overflowY: 'auto' }}>
                 {preview.bloodRows.filter((b) => b.isExpired).map((b, i) => (

@@ -1,0 +1,495 @@
+/* =====================================================================
+   LifeLink home page — Sage & Sky theme
+   Colour tokens (--ll-*) come from ui-theme.css.
+   ===================================================================== */
+
+.home-page {
+  min-height: 100vh;
+  color: var(--ll-ink, #2c3530);
+  display: flex;
+  flex-direction: column;
+}
+
+/* ---------- Top bar ---------- */
+
+.home-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  padding: 0.85rem clamp(1rem, 4vw, 3rem);
+  background: rgba(255, 255, 255, 0.65);
+  backdrop-filter: saturate(160%) blur(14px);
+  -webkit-backdrop-filter: saturate(160%) blur(14px);
+  border-bottom: 1px solid rgba(207, 214, 196, 0.7);
+}
+
+.home-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  color: inherit;
+}
+.home-brand-icon {
+  display: grid;
+  place-items: center;
+  width: 2.3rem;
+  height: 2.3rem;
+  border-radius: 0.75rem;
+  color: #ffffff;
+  background: linear-gradient(180deg, #75827a, #5a665b);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 3px 0 #48524a, 0 8px 14px -8px rgba(44, 53, 48, 0.6);
+}
+.home-brand-name {
+  display: block;
+  font-weight: 800;
+  font-size: 1.1rem;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+.home-brand-tag {
+  display: block;
+  font-size: 0.7rem;
+  color: var(--ll-deep, #657166);
+  font-weight: 500;
+}
+
+.home-topbar-links {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+.home-topbar-links > a:not(.home-btn) {
+  color: #535f56;
+}
+.home-topbar-links > a:not(.home-btn):hover {
+  color: var(--ll-ink, #2c3530);
+}
+.home-link-strong {
+  color: var(--ll-deep, #657166);
+  font-weight: 700;
+}
+.home-link-strong:hover {
+  color: var(--ll-ink, #2c3530);
+}
+
+/* ---------- Buttons (3D pills) ---------- */
+
+.home-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.85rem 1.4rem;
+  border-radius: 9999px;
+  font-weight: 700;
+  font-size: 0.95rem;
+  line-height: 1;
+  transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 160ms ease;
+}
+.home-btn:hover {
+  transform: translateY(-2px);
+}
+.home-btn:active {
+  transform: translateY(2px);
+  transition-duration: 60ms;
+}
+.home-btn-sm {
+  padding: 0.6rem 1rem;
+  font-size: 0.85rem;
+}
+.home-btn-primary {
+  color: #ffffff;
+  background: linear-gradient(180deg, #75827a 0%, #657166 55%, #5a665b 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 4px 0 #48524a, 0 14px 24px -12px rgba(44, 53, 48, 0.6);
+}
+.home-btn-primary:hover {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 6px 0 #48524a, 0 20px 30px -14px rgba(44, 53, 48, 0.6);
+}
+.home-btn-primary:active {
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.2), 0 1px 0 #48524a;
+}
+.home-btn-secondary {
+  color: var(--ll-ink, #2c3530);
+  background: linear-gradient(180deg, #ffffff 0%, #f2f5ef 100%);
+  box-shadow: inset 0 1px 0 #ffffff, 0 4px 0 var(--ll-sage, #cfd6c4), 0 14px 24px -14px rgba(44, 53, 48, 0.45);
+}
+.home-btn-secondary:active {
+  box-shadow: inset 0 2px 4px rgba(44, 53, 48, 0.12), 0 1px 0 var(--ll-sage, #cfd6c4);
+}
+
+/* ---------- Layout ---------- */
+
+.home-main {
+  flex: 1;
+  width: 100%;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 0 clamp(1rem, 4vw, 2rem) 3rem;
+}
+
+/* ---------- Hero ---------- */
+
+.home-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+  gap: 3rem;
+  align-items: center;
+  padding: clamp(2.5rem, 7vw, 5.5rem) 0 2.5rem;
+}
+
+.home-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.4rem 0.85rem;
+  border-radius: 9999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #2e6e7b;
+  background: rgba(153, 205, 216, 0.28);
+  border: 1px solid rgba(153, 205, 216, 0.7);
+}
+
+.home-title {
+  margin: 1.1rem 0 1rem;
+  font-size: clamp(2.4rem, 5.4vw, 4.1rem);
+  line-height: 1.04;
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  color: var(--ll-ink, #2c3530);
+}
+.home-title-accent {
+  background: linear-gradient(90deg, #b8503a 0%, #d0694f 45%, #657166 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.home-lead {
+  max-width: 34rem;
+  font-size: 1.08rem;
+  line-height: 1.65;
+  color: #535f56;
+}
+
+.home-cta-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.9rem;
+  margin-top: 1.8rem;
+}
+.home-cta-note {
+  margin-top: 1.2rem;
+  font-size: 0.9rem;
+  color: var(--ll-deep, #657166);
+}
+
+/* ---------- 3D pill stack ---------- */
+
+.home-pill-stack {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  perspective: 1100px;
+  transform-style: preserve-3d;
+}
+.home-pill {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-height: 5.2rem;
+  margin-top: -1.3rem;
+  padding: 1.1rem 1.6rem 2.2rem;
+  border-radius: 9999px;
+  font-weight: 700;
+  font-size: 0.95rem;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.55), 0 18px 30px -16px rgba(44, 53, 48, 0.55);
+  transform: rotateX(14deg) rotateZ(-3deg);
+  transform-origin: center bottom;
+  animation: home-pill-in 700ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  transition: transform 300ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.home-pill:first-child {
+  margin-top: 0;
+}
+.home-pill-stack:hover .home-pill {
+  transform: rotateX(8deg) rotateZ(-2deg) translateY(-3px);
+}
+.home-pill-sky   { background: linear-gradient(180deg, #b4dce4, #99cdd8 60%, #88bcc7); color: #24545e; animation-delay: 80ms; }
+.home-pill-mint  { background: linear-gradient(180deg, #e8f3ee, #daebe3 60%, #c9ddd3); color: #3e6648; animation-delay: 160ms; }
+.home-pill-cream { background: linear-gradient(180deg, #fff2e5, #fde8d3 60%, #f2d6bb); color: #7c5a25; animation-delay: 240ms; }
+.home-pill-blush { background: linear-gradient(180deg, #f8d6ca, #f3c3b2 60%, #e5ac98); color: #8c3a27; animation-delay: 320ms; }
+.home-pill-deep  { background: linear-gradient(180deg, #75827a, #657166 60%, #56625a); color: #ffffff; animation-delay: 400ms; padding-bottom: 1.1rem; }
+
+@keyframes home-pill-in {
+  from { opacity: 0; transform: rotateX(40deg) rotateZ(-3deg) translateY(30px); }
+}
+
+/* ---------- Blood groups strip ---------- */
+
+.home-groups {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
+  padding: 1.1rem 1.4rem;
+  border-radius: 1.25rem;
+  background: rgba(255, 255, 255, 0.7);
+  border: 1px solid rgba(207, 214, 196, 0.8);
+  box-shadow: var(--ll-depth-1);
+}
+.home-groups-label {
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: #535f56;
+}
+.home-groups-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.home-group-chip {
+  min-width: 3.1rem;
+  padding: 0.45rem 0.8rem;
+  text-align: center;
+  border-radius: 9999px;
+  font-weight: 800;
+  font-size: 0.9rem;
+  color: #8c3a27;
+  background: linear-gradient(180deg, #fbeae3, #f3c3b2);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7), 0 3px 0 #e8a48f;
+  transition: transform 160ms ease;
+}
+.home-group-chip:hover {
+  transform: translateY(-2px);
+}
+
+/* ---------- Sections ---------- */
+
+.home-section-title {
+  font-size: clamp(1.5rem, 3vw, 2rem);
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  text-align: center;
+  margin-bottom: 1.8rem;
+  color: var(--ll-ink, #2c3530);
+}
+.home-section-title-left {
+  text-align: left;
+  margin-bottom: 0.6rem;
+}
+
+.home-features,
+.home-steps {
+  padding-top: 4rem;
+}
+
+.home-feature-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.25rem;
+}
+.home-feature-card {
+  padding: 1.6rem;
+  border-radius: 1.4rem;
+  background: rgba(255, 255, 255, 0.85);
+  border: 1px solid rgba(207, 214, 196, 0.8);
+  box-shadow: var(--ll-depth-1);
+  transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 260ms ease;
+}
+.home-feature-card:hover {
+  transform: perspective(900px) rotateX(4deg) translateY(-5px);
+  box-shadow: var(--ll-depth-2);
+}
+.home-feature-card h3 {
+  margin: 1rem 0 0.45rem;
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+.home-feature-card p {
+  color: #535f56;
+  line-height: 1.6;
+  font-size: 0.95rem;
+}
+
+.home-feature-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 1rem;
+  flex-shrink: 0;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7), 0 3px 0 rgba(44, 53, 48, 0.12);
+}
+.home-feature-icon-sky   { background: linear-gradient(180deg, #c5e3ea, #99cdd8); color: #24545e; }
+.home-feature-icon-blush { background: linear-gradient(180deg, #fbeae3, #f3c3b2); color: #8c3a27; }
+.home-feature-icon-mint  { background: linear-gradient(180deg, #eef5f1, #daebe3); color: #3e6648; }
+.home-feature-icon-deep  { background: linear-gradient(180deg, #75827a, #5a665b); color: #ffffff; }
+
+/* ---------- Steps ---------- */
+
+.home-step-list {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1rem;
+  counter-reset: none;
+}
+.home-step {
+  position: relative;
+  padding: 1.4rem 1.3rem;
+  border-radius: 1.25rem;
+  background: rgba(255, 255, 255, 0.75);
+  border: 1px solid rgba(207, 214, 196, 0.8);
+  box-shadow: var(--ll-depth-1);
+}
+.home-step h3 {
+  margin: 0.8rem 0 0.35rem;
+  font-size: 1.02rem;
+  font-weight: 700;
+}
+.home-step p {
+  font-size: 0.9rem;
+  color: #535f56;
+  line-height: 1.55;
+}
+.home-step-num {
+  display: grid;
+  place-items: center;
+  width: 2.2rem;
+  height: 2.2rem;
+  border-radius: 9999px;
+  font-weight: 800;
+  color: #ffffff;
+  background: linear-gradient(180deg, #75827a, #5a665b);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 3px 0 #48524a;
+}
+
+/* ---------- Hospital band ---------- */
+
+.home-hospital-band {
+  margin-top: 4rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2rem;
+  flex-wrap: wrap;
+  padding: 2rem clamp(1.25rem, 3vw, 2.5rem);
+  border-radius: 1.75rem;
+  background:
+    radial-gradient(30rem 14rem at 0% 0%, rgba(218, 235, 227, 0.95), transparent 70%),
+    radial-gradient(30rem 14rem at 100% 100%, rgba(253, 232, 211, 0.95), transparent 70%),
+    #ffffff;
+  border: 1px solid rgba(207, 214, 196, 0.9);
+  box-shadow: var(--ll-depth-2);
+}
+.home-hospital-text {
+  display: flex;
+  gap: 1.1rem;
+  align-items: flex-start;
+  max-width: 44rem;
+}
+.home-hospital-text p {
+  color: #535f56;
+  line-height: 1.6;
+}
+.home-hospital-points {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem 1.4rem;
+  margin-top: 0.9rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #434e46;
+}
+.home-hospital-points li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.home-hospital-points svg {
+  color: var(--ll-deep, #657166);
+}
+
+/* ---------- Closing ---------- */
+
+.home-closing {
+  margin-top: 4.5rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.1rem;
+  text-align: center;
+}
+.home-closing-icon {
+  color: #b8503a;
+  animation: home-heartbeat 1.6s ease-in-out infinite;
+}
+.home-closing-line {
+  font-size: clamp(1.6rem, 3.6vw, 2.5rem);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+@keyframes home-heartbeat {
+  0%, 40%, 100% { transform: scale(1); }
+  20% { transform: scale(1.18); }
+  30% { transform: scale(0.96); }
+}
+
+.home-notice {
+  margin-top: 3.5rem;
+}
+
+.home-footer {
+  padding: 1.4rem 1rem 2rem;
+  text-align: center;
+  font-size: 0.82rem;
+  color: var(--ll-deep, #657166);
+}
+
+/* ---------- Responsive ---------- */
+
+@media (max-width: 900px) {
+  .home-hero {
+    grid-template-columns: 1fr;
+    gap: 2.5rem;
+  }
+  .home-pill-stack {
+    max-width: 30rem;
+  }
+  .home-feature-grid {
+    grid-template-columns: 1fr;
+  }
+  .home-step-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .home-topbar-links > a[href^='#'] {
+    display: none;
+  }
+  .home-step-list {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-pill,
+  .home-closing-icon {
+    animation: none;
+  }
+  .home-feature-card:hover,
+  .home-pill-stack:hover .home-pill {
+    transform: none;
+  }
+}

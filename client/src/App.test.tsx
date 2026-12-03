@@ -18,7 +18,16 @@ describe('LifeLink Role-Based Frontend Application Tests', () => {
     vi.restoreAllMocks();
   });
 
-  it('redirects unauthenticated root navigation to the Login page', async () => {
+  it('shows the public home page at the root URL', async () => {
+    window.history.pushState({}, '', '/');
+    await act(async () => {
+      render(<App />);
+    });
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Be the link that saves a life.');
+  });
+
+  it('redirects unauthenticated dashboard navigation to the Login page', async () => {
+    window.history.pushState({}, '', '/dashboard');
     await act(async () => {
       render(<App />);
     });

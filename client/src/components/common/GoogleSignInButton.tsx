@@ -124,9 +124,9 @@ export const GoogleSignInButton: React.FC<GoogleSignInButtonProps> = ({
           width: '100%',
           padding: '0.65rem 1rem',
           borderRadius: '0.5rem',
-          border: '1px solid #cbd5e1',
-          background: '#f8fafc',
-          color: '#64748b',
+          border: '1px solid #cfd6c4',
+          background: '#f8f4ee',
+          color: '#657166',
           fontWeight: 600,
           fontSize: '0.85rem',
           cursor: 'not-allowed',
@@ -140,7 +140,7 @@ export const GoogleSignInButton: React.FC<GoogleSignInButtonProps> = ({
   return (
     <div>
       {loading && (
-        <div style={{ fontSize: '0.8rem', color: '#2563eb', textAlign: 'center', marginBottom: '0.4rem' }}>
+        <div style={{ fontSize: '0.8rem', color: '#657166', textAlign: 'center', marginBottom: '0.4rem' }}>
           Verifying Google account...
         </div>
       )}

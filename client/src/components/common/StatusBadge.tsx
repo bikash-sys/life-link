@@ -10,20 +10,20 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({ status, size = 'md' })
   const normalized = status.toLowerCase();
 
   let variantClass = 'badge-healthy';
-  let dotColor = '#16a34a';
+  let dotColor = '#5c8a66';
 
   if (normalized === 'critical' || normalized === 'out of stock') {
     variantClass = 'badge-critical';
-    dotColor = '#dc2626';
+    dotColor = '#b8503a';
   } else if (normalized === 'low' || normalized === 'warning') {
     variantClass = 'badge-warning';
-    dotColor = '#d97706';
+    dotColor = '#c68a3f';
   } else if (normalized === 'healthy' || normalized === 'available') {
     variantClass = 'badge-healthy';
-    dotColor = '#16a34a';
+    dotColor = '#5c8a66';
   } else {
     variantClass = 'badge-neutral';
-    dotColor = '#64748b';
+    dotColor = '#657166';
   }
 
   return (

@@ -53,18 +53,18 @@ export const LoginPage: React.FC = () => {
   };
 
   return (
-    <div style={{ minHeight: '100vh', background: '#f8fafc', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1.5rem' }}>
-      <div style={{ width: '100%', maxWidth: '440px', background: '#ffffff', borderRadius: '0.75rem', border: '1px solid #e2e8f0', boxShadow: '0 4px 16px rgba(15, 23, 42, 0.06)', padding: '2rem' }}>
+    <div style={{ minHeight: '100vh', background: 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1.5rem' }}>
+      <div style={{ width: '100%', maxWidth: '440px', background: '#ffffff', borderRadius: '0.75rem', border: '1px solid #e2e6da', boxShadow: '0 4px 16px rgba(44, 53, 48, 0.06)', padding: '2rem' }}>
         {/* LifeLink Brand Header */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', marginBottom: '1.75rem' }}>
-          <div style={{ background: '#2563eb', color: '#ffffff', padding: '0.5rem', borderRadius: '0.5rem', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <div style={{ background: '#657166', color: '#ffffff', padding: '0.5rem', borderRadius: '0.5rem', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             <Activity size={22} />
           </div>
           <div>
-            <div style={{ fontWeight: 800, fontSize: '1.25rem', color: '#0f172a', letterSpacing: '-0.025em', lineHeight: 1.1 }}>
+            <div style={{ fontWeight: 800, fontSize: '1.25rem', color: '#2c3530', letterSpacing: '-0.025em', lineHeight: 1.1 }}>
               LifeLink
             </div>
-            <div style={{ fontSize: '0.75rem', color: '#64748b', fontWeight: 500 }}>
+            <div style={{ fontSize: '0.75rem', color: '#657166', fontWeight: 500 }}>
               Blood &amp; Essential Medicine Network
             </div>
           </div>
@@ -72,19 +72,19 @@ export const LoginPage: React.FC = () => {
 
         {screenView === 'PENDING_APPROVAL' && (
           <div style={{ textAlign: 'center', padding: '1rem 0' }}>
-            <div style={{ width: '56px', height: '56px', borderRadius: '9999px', background: '#fef3c7', color: '#d97706', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 1rem' }}>
+            <div style={{ width: '56px', height: '56px', borderRadius: '9999px', background: '#fde8d3', color: '#c68a3f', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 1rem' }}>
               <Clock size={28} />
             </div>
-            <h1 style={{ fontSize: '1.25rem', fontWeight: 700, color: '#0f172a', margin: '0 0 0.5rem' }}>
+            <h1 style={{ fontSize: '1.25rem', fontWeight: 700, color: '#2c3530', margin: '0 0 0.5rem' }}>
               Application Pending Approval
             </h1>
-            <p style={{ fontSize: '0.875rem', color: '#475569', lineHeight: 1.5, marginBottom: '1.5rem' }}>
+            <p style={{ fontSize: '0.875rem', color: '#535f56', lineHeight: 1.5, marginBottom: '1.5rem' }}>
               Your hospital registration is currently pending administrator approval. You will be able to access hospital services once your registration has been approved.
             </p>
             <button
               type="button"
               onClick={() => { setScreenView('FORM'); setPassword(''); }}
-              style={{ width: '100%', padding: '0.65rem 1rem', borderRadius: '0.5rem', background: '#2563eb', color: '#ffffff', border: 'none', fontWeight: 600, fontSize: '0.875rem', cursor: 'pointer' }}
+              style={{ width: '100%', padding: '0.65rem 1rem', borderRadius: '0.5rem', background: '#657166', color: '#ffffff', border: 'none', fontWeight: 600, fontSize: '0.875rem', cursor: 'pointer' }}
             >
               Back to Login
             </button>
@@ -93,19 +93,19 @@ export const LoginPage: React.FC = () => {
 
         {screenView === 'REJECTED' && (
           <div style={{ textAlign: 'center', padding: '1rem 0' }}>
-            <div style={{ width: '56px', height: '56px', borderRadius: '9999px', background: '#fee2e2', color: '#dc2626', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 1rem' }}>
+            <div style={{ width: '56px', height: '56px', borderRadius: '9999px', background: '#f8dcd1', color: '#b8503a', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 1rem' }}>
               <XCircle size={28} />
             </div>
-            <h1 style={{ fontSize: '1.25rem', fontWeight: 700, color: '#0f172a', margin: '0 0 0.5rem' }}>
+            <h1 style={{ fontSize: '1.25rem', fontWeight: 700, color: '#2c3530', margin: '0 0 0.5rem' }}>
               Registration Not Approved
             </h1>
-            <p style={{ fontSize: '0.875rem', color: '#991b1b', background: '#fef2f2', border: '1px solid #fecaca', borderRadius: '0.5rem', padding: '0.75rem', lineHeight: 1.5, marginBottom: '1.5rem' }}>
+            <p style={{ fontSize: '0.875rem', color: '#8c3a27', background: '#fbeae3', border: '1px solid #f3c3b2', borderRadius: '0.5rem', padding: '0.75rem', lineHeight: 1.5, marginBottom: '1.5rem' }}>
               {statusReason}
             </p>
             <button
               type="button"
               onClick={() => { setScreenView('FORM'); setPassword(''); }}
-              style={{ width: '100%', padding: '0.65rem 1rem', borderRadius: '0.5rem', background: '#2563eb', color: '#ffffff', border: 'none', fontWeight: 600, fontSize: '0.875rem', cursor: 'pointer' }}
+              style={{ width: '100%', padding: '0.65rem 1rem', borderRadius: '0.5rem', background: '#657166', color: '#ffffff', border: 'none', fontWeight: 600, fontSize: '0.875rem', cursor: 'pointer' }}
             >
               Back to Login
             </button>
@@ -115,10 +115,10 @@ export const LoginPage: React.FC = () => {
         {screenView === 'FORM' && (
           <>
             <div style={{ marginBottom: '1.5rem' }}>
-              <h1 style={{ fontSize: '1.4rem', fontWeight: 800, color: '#0f172a', margin: '0 0 0.35rem' }}>
+              <h1 style={{ fontSize: '1.4rem', fontWeight: 800, color: '#2c3530', margin: '0 0 0.35rem' }}>
                 Sign In to LifeLink
               </h1>
-              <p style={{ fontSize: '0.875rem', color: '#64748b', margin: 0 }}>
+              <p style={{ fontSize: '0.875rem', color: '#657166', margin: 0 }}>
                 Enter your account credentials to continue.
               </p>
             </div>
@@ -132,9 +132,9 @@ export const LoginPage: React.FC = () => {
                   gap: '0.5rem',
                   padding: '0.75rem 0.9rem',
                   borderRadius: '0.5rem',
-                  background: '#fef2f2',
-                  border: '1px solid #fecaca',
-                  color: '#b91c1c',
+                  background: '#fbeae3',
+                  border: '1px solid #f3c3b2',
+                  color: '#9f432f',
                   fontSize: '0.85rem',
                   marginBottom: '1.25rem',
                 }}
@@ -146,11 +146,11 @@ export const LoginPage: React.FC = () => {
 
             <form onSubmit={handleSubmit} noValidate>
               <div style={{ marginBottom: '1rem' }}>
-                <label htmlFor="login-email" style={{ display: 'block', fontSize: '0.825rem', fontWeight: 600, color: '#334155', marginBottom: '0.35rem' }}>
+                <label htmlFor="login-email" style={{ display: 'block', fontSize: '0.825rem', fontWeight: 600, color: '#434e46', marginBottom: '0.35rem' }}>
                   Email Address
                 </label>
                 <div style={{ position: 'relative' }}>
-                  <Mail size={16} style={{ position: 'absolute', left: '0.75rem', top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
+                  <Mail size={16} style={{ position: 'absolute', left: '0.75rem', top: '50%', transform: 'translateY(-50%)', color: '#949e95' }} />
                   <input
                     id="login-email"
                     type="email"
@@ -163,9 +163,9 @@ export const LoginPage: React.FC = () => {
                       width: '100%',
                       padding: '0.6rem 0.75rem 0.6rem 2.35rem',
                       borderRadius: '0.5rem',
-                      border: '1px solid #cbd5e1',
+                      border: '1px solid #cfd6c4',
                       fontSize: '0.875rem',
-                      color: '#0f172a',
+                      color: '#2c3530',
                       boxSizing: 'border-box',
                     }}
                   />
@@ -173,11 +173,11 @@ export const LoginPage: React.FC = () => {
               </div>
 
               <div style={{ marginBottom: '1.35rem' }}>
-                <label htmlFor="login-password" style={{ display: 'block', fontSize: '0.825rem', fontWeight: 600, color: '#334155', marginBottom: '0.35rem' }}>
+                <label htmlFor="login-password" style={{ display: 'block', fontSize: '0.825rem', fontWeight: 600, color: '#434e46', marginBottom: '0.35rem' }}>
                   Password
                 </label>
                 <div style={{ position: 'relative' }}>
-                  <Lock size={16} style={{ position: 'absolute', left: '0.75rem', top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
+                  <Lock size={16} style={{ position: 'absolute', left: '0.75rem', top: '50%', transform: 'translateY(-50%)', color: '#949e95' }} />
                   <input
                     id="login-password"
                     type={showPassword ? 'text' : 'password'}
@@ -190,9 +190,9 @@ export const LoginPage: React.FC = () => {
                       width: '100%',
                       padding: '0.6rem 2.5rem 0.6rem 2.35rem',
                       borderRadius: '0.5rem',
-                      border: '1px solid #cbd5e1',
+                      border: '1px solid #cfd6c4',
                       fontSize: '0.875rem',
-                      color: '#0f172a',
+                      color: '#2c3530',
                       boxSizing: 'border-box',
                     }}
                   />
@@ -207,7 +207,7 @@ export const LoginPage: React.FC = () => {
                       transform: 'translateY(-50%)',
                       background: 'transparent',
                       border: 'none',
-                      color: '#64748b',
+                      color: '#657166',
                       cursor: 'pointer',
                       padding: '0.2rem',
                       display: 'flex',
@@ -225,7 +225,7 @@ export const LoginPage: React.FC = () => {
                   width: '100%',
                   padding: '0.7rem 1rem',
                   borderRadius: '0.5rem',
-                  background: '#2563eb',
+                  background: '#657166',
                   color: '#ffffff',
                   border: 'none',
                   fontWeight: 600,
@@ -247,9 +247,9 @@ export const LoginPage: React.FC = () => {
             </form>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', margin: '1.25rem 0' }}>
-              <div style={{ flex: 1, height: '1px', background: '#e2e8f0' }} />
-              <span style={{ fontSize: '0.75rem', color: '#64748b', fontWeight: 600 }}>OR</span>
-              <div style={{ flex: 1, height: '1px', background: '#e2e8f0' }} />
+              <div style={{ flex: 1, height: '1px', background: '#e2e6da' }} />
+              <span style={{ fontSize: '0.75rem', color: '#657166', fontWeight: 600 }}>OR</span>
+              <div style={{ flex: 1, height: '1px', background: '#e2e6da' }} />
             </div>
 
             <GoogleSignInButton
@@ -271,9 +271,9 @@ export const LoginPage: React.FC = () => {
               }}
             />
 
-            <div style={{ marginTop: '1.5rem', paddingTop: '1.25rem', borderTop: '1px solid #e2e8f0', textAlign: 'center', fontSize: '0.875rem', color: '#475569' }}>
+            <div style={{ marginTop: '1.5rem', paddingTop: '1.25rem', borderTop: '1px solid #e2e6da', textAlign: 'center', fontSize: '0.875rem', color: '#535f56' }}>
               Don&apos;t have an account?{' '}
-              <Link to="/register" style={{ color: '#2563eb', fontWeight: 600, textDecoration: 'none' }}>
+              <Link to="/register" style={{ color: '#657166', fontWeight: 600, textDecoration: 'none' }}>
                 Register
               </Link>
             </div>

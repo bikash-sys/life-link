@@ -256,13 +256,13 @@ export const FacilityDashboard: React.FC<FacilityDashboardProps> = ({ user }) =>
                           borderRadius: '0.25rem',
                           fontSize: '0.7rem',
                           fontWeight: 700,
-                          background: req.requestScope === 'NATIONWIDE' ? '#ede9fe' : '#e0f2fe',
-                          color: req.requestScope === 'NATIONWIDE' ? '#5b21b6' : '#0369a1',
+                          background: req.requestScope === 'NATIONWIDE' ? '#e4f2f5' : '#e4f2f5',
+                          color: req.requestScope === 'NATIONWIDE' ? '#2e6e7b' : '#2e6e7b',
                         }}
                       >
                         {req.requestScope || 'LOCAL'}
                       </span>
-                      <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: '0.15rem' }}>
+                      <div style={{ fontSize: '0.75rem', color: '#657166', marginTop: '0.15rem' }}>
                         {req.requesterCity || req.facilityCity || '—'}
                       </div>
                     </td>

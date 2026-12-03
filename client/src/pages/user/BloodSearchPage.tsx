@@ -71,15 +71,15 @@ export const BloodSearchPage: React.FC = () => {
   };
 
   return (
-    <div style={{ minHeight: '100vh', background: '#f8fafc' }}>
+    <div style={{ minHeight: '100vh', background: 'transparent' }}>
       <AppNavbar />
 
       <main style={{ maxWidth: '1100px', margin: '2rem auto', padding: '0 1.5rem' }}>
         <div style={{ marginBottom: '2rem' }}>
-          <h1 style={{ fontSize: '1.75rem', fontWeight: 800, color: '#0f172a', margin: 0, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <Droplet color="#ef4444" /> Blood Availability Search
+          <h1 style={{ fontSize: '1.75rem', fontWeight: 800, color: '#2c3530', margin: 0, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <Droplet color="#d0694f" /> Blood Availability Search
           </h1>
-          <p style={{ color: '#64748b', fontSize: '0.9rem', margin: '0.25rem 0 0' }}>
+          <p style={{ color: '#657166', fontSize: '0.9rem', margin: '0.25rem 0 0' }}>
             Search real-time compatible, unexpired, unreserved blood supply across verified network facilities.
           </p>
         </div>
@@ -176,15 +176,15 @@ export const BloodSearchPage: React.FC = () => {
             </div>
           </form>
 
-          <div style={{ marginTop: '0.9rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem', fontSize: '0.82rem', color: '#475569' }}>
+          <div style={{ marginTop: '0.9rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem', fontSize: '0.82rem', color: '#535f56' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <Navigation size={14} color={coords ? '#16a34a' : '#0284c7'} />
+              <Navigation size={14} color={coords ? '#5c8a66' : '#2e6e7b'} />
               {coords ? (
-                <span style={{ color: '#166534', fontWeight: 600 }}>
+                <span style={{ color: '#3e6648', fontWeight: 600 }}>
                   Using your current location to sort nearest hospitals first.
                 </span>
               ) : geoError ? (
-                <span style={{ color: '#b45309' }}>{geoError}</span>
+                <span style={{ color: '#a8742f' }}>{geoError}</span>
               ) : (
                 <span>Enable location to sort matching hospitals nearest-first, or enter a city above.</span>
               )}
@@ -203,7 +203,7 @@ export const BloodSearchPage: React.FC = () => {
         </div>
 
         {error && (
-          <div style={{ padding: '1rem', borderRadius: '0.5rem', background: '#fef2f2', border: '1px solid #fecaca', color: '#dc2626', marginBottom: '1.5rem' }}>
+          <div style={{ padding: '1rem', borderRadius: '0.5rem', background: '#fbeae3', border: '1px solid #f3c3b2', color: '#b8503a', marginBottom: '1.5rem' }}>
             {error}
           </div>
         )}
@@ -211,26 +211,26 @@ export const BloodSearchPage: React.FC = () => {
         {/* Results */}
         {results && (
           <div>
-            <div style={{ background: '#f8fafc', padding: '1rem', borderRadius: '0.5rem', border: '1px solid #e2e8f0', marginBottom: '1.5rem', display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem' }}>
-              <div style={{ fontSize: '0.85rem', color: '#475569' }}>
-                Recipient: <strong style={{ color: '#0f172a' }}>{results.recipientBloodGroup}</strong> | Compatible Donor Groups:{' '}
-                <strong style={{ color: '#0f172a' }}>{results.compatibleDonorGroups?.join(', ')}</strong> | Component:{' '}
+            <div style={{ background: '#f8f4ee', padding: '1rem', borderRadius: '0.5rem', border: '1px solid #e2e6da', marginBottom: '1.5rem', display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem' }}>
+              <div style={{ fontSize: '0.85rem', color: '#535f56' }}>
+                Recipient: <strong style={{ color: '#2c3530' }}>{results.recipientBloodGroup}</strong> | Compatible Donor Groups:{' '}
+                <strong style={{ color: '#2c3530' }}>{results.compatibleDonorGroups?.join(', ')}</strong> | Component:{' '}
                 <strong>{results.componentCode}</strong>
               </div>
               {results.lastUpdated && (
-                <div style={{ fontSize: '0.78rem', color: '#64748b' }}>
+                <div style={{ fontSize: '0.78rem', color: '#657166' }}>
                   Updated: {new Date(results.lastUpdated).toLocaleTimeString()}
                 </div>
               )}
             </div>
 
             {results.matches?.length === 0 ? (
-              <div style={{ padding: '3rem', textAlign: 'center', background: '#ffffff', borderRadius: '0.5rem', border: '1px solid #e2e8f0', color: '#64748b' }}>
-                <AlertTriangle size={32} color="#f59e0b" style={{ margin: '0 auto 0.5rem' }} />
-                <div style={{ display: 'inline-block', padding: '0.25rem 0.6rem', borderRadius: '0.375rem', fontSize: '0.75rem', fontWeight: 700, background: '#fee2e2', color: '#991b1b', marginBottom: '0.75rem' }}>
+              <div style={{ padding: '3rem', textAlign: 'center', background: '#ffffff', borderRadius: '0.5rem', border: '1px solid #e2e6da', color: '#657166' }}>
+                <AlertTriangle size={32} color="#d9a15c" style={{ margin: '0 auto 0.5rem' }} />
+                <div style={{ display: 'inline-block', padding: '0.25rem 0.6rem', borderRadius: '0.375rem', fontSize: '0.75rem', fontWeight: 700, background: '#f8dcd1', color: '#8c3a27', marginBottom: '0.75rem' }}>
                   NOT AVAILABLE
                 </div>
-                <h3 style={{ margin: '0 0 0.5rem', color: '#0f172a' }}>No Current Availability Found</h3>
+                <h3 style={{ margin: '0 0 0.5rem', color: '#2c3530' }}>No Current Availability Found</h3>
                 <p style={{ margin: '0 0 1.25rem' }}>
                   No facilities currently hold unreserved, unexpired compatible blood matching your search. You can still submit a request so facilities can review it.
                 </p>
@@ -239,7 +239,7 @@ export const BloodSearchPage: React.FC = () => {
                   style={{
                     padding: '0.6rem 1.25rem',
                     borderRadius: '0.375rem',
-                    background: '#0f172a',
+                    background: '#2c3530',
                     color: '#ffffff',
                     fontWeight: 600,
                     fontSize: '0.875rem',
@@ -263,7 +263,7 @@ export const BloodSearchPage: React.FC = () => {
                         background: '#ffffff',
                         padding: '1.25rem',
                         borderRadius: '0.5rem',
-                        border: '1px solid #e2e8f0',
+                        border: '1px solid #e2e6da',
                         display: 'flex',
                         justifyContent: 'space-between',
                         alignItems: 'center',
@@ -273,23 +273,23 @@ export const BloodSearchPage: React.FC = () => {
                     >
                       <div>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.25rem' }}>
-                          <Building2 size={18} color="#0284c7" />
-                          <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 700, color: '#0f172a' }}>
+                          <Building2 size={18} color="#2e6e7b" />
+                          <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 700, color: '#2c3530' }}>
                             {m.facilityName}
                           </h3>
                           {m.isVerified && (
-                            <span style={{ fontSize: '0.7rem', padding: '0.1rem 0.35rem', borderRadius: '0.2rem', background: '#dcfce7', color: '#166534', fontWeight: 600 }}>
+                            <span style={{ fontSize: '0.7rem', padding: '0.1rem 0.35rem', borderRadius: '0.2rem', background: '#d3e6d5', color: '#3e6648', fontWeight: 600 }}>
                               Verified
                             </span>
                           )}
                         </div>
 
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', fontSize: '0.82rem', color: '#64748b', flexWrap: 'wrap' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', fontSize: '0.82rem', color: '#657166', flexWrap: 'wrap' }}>
                           <span style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
                             <MapPin size={14} /> {m.address ? `${m.address}, ` : ''}{m.city}, {m.state}
                           </span>
                           <span>•</span>
-                          <span style={{ fontWeight: 600, color: m.distanceKm !== null ? '#0284c7' : '#64748b' }}>
+                          <span style={{ fontWeight: 600, color: m.distanceKm !== null ? '#2e6e7b' : '#657166' }}>
                             {m.distanceKm !== null && m.distanceKm !== undefined ? `${m.distanceKm} km away` : 'Distance unavailable'}
                           </span>
                           <span>•</span>
@@ -301,10 +301,10 @@ export const BloodSearchPage: React.FC = () => {
                               : 'No current availability found.'}
                           </span>
                         </div>
-                        <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: '0.25rem', display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                        <div style={{ fontSize: '0.75rem', color: '#657166', marginTop: '0.25rem', display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
                           {m.lastUpdated && <span>Last synced: {new Date(m.lastUpdated).toLocaleString()}</span>}
                           {m.isStale && (
-                            <span style={{ color: '#b45309', background: '#fef3c7', padding: '0.1rem 0.4rem', borderRadius: '0.25rem', fontWeight: 600 }}>
+                            <span style={{ color: '#a8742f', background: '#fde8d3', padding: '0.1rem 0.4rem', borderRadius: '0.25rem', fontWeight: 600 }}>
                               Sync delayed — verify with hospital
                             </span>
                           )}
@@ -320,13 +320,13 @@ export const BloodSearchPage: React.FC = () => {
                               borderRadius: '0.375rem',
                               fontSize: '0.75rem',
                               fontWeight: 700,
-                              background: isAvailable ? '#dcfce7' : isPartial ? '#fef9c3' : '#fee2e2',
-                              color: isAvailable ? '#166534' : isPartial ? '#854d0e' : '#991b1b',
+                              background: isAvailable ? '#d3e6d5' : isPartial ? '#fdf3e6' : '#f8dcd1',
+                              color: isAvailable ? '#3e6648' : isPartial ? '#7c5a25' : '#8c3a27',
                             }}
                           >
                             {isAvailable ? 'AVAILABLE' : isPartial ? 'PARTIALLY AVAILABLE' : 'NOT AVAILABLE'}
                           </span>
-                          <div style={{ fontSize: '0.74rem', color: '#64748b', marginTop: '0.25rem' }}>
+                          <div style={{ fontSize: '0.74rem', color: '#657166', marginTop: '0.25rem' }}>
                             {m.totalAvailableUnits} compatible units
                           </div>
                         </div>
@@ -336,7 +336,7 @@ export const BloodSearchPage: React.FC = () => {
                           style={{
                             padding: '0.55rem 1rem',
                             borderRadius: '0.375rem',
-                            background: '#0f172a',
+                            background: '#2c3530',
                             color: '#ffffff',
                             fontWeight: 600,
                             fontSize: '0.85rem',

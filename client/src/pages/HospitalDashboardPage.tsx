@@ -127,59 +127,59 @@ export const HospitalDashboardPage: React.FC = () => {
     : null;
 
   return (
-    <div style={{ minHeight: '100vh', background: '#f8fafc' }}>
+    <div style={{ minHeight: '100vh', background: 'transparent' }}>
       <AppNavbar />
 
       <main style={{ maxWidth: '1200px', margin: '2rem auto', padding: '0 1.5rem' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem', flexWrap: 'wrap', gap: '1rem' }}>
           <div>
-            <h1 style={{ fontSize: '1.75rem', fontWeight: 800, color: '#0f172a', margin: 0 }}>
+            <h1 style={{ fontSize: '1.75rem', fontWeight: 800, color: '#2c3530', margin: 0 }}>
               {user?.hospitalName || user?.facilityName || 'Hospital Operations Portal'}
             </h1>
-            <p style={{ color: '#64748b', fontSize: '0.9rem', margin: '0.25rem 0 0' }}>
+            <p style={{ color: '#657166', fontSize: '0.9rem', margin: '0.25rem 0 0' }}>
               Manage your facility&apos;s verified inventory, incoming requests, and institutional profile.
             </p>
           </div>
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', padding: '0.35rem 0.75rem', borderRadius: '9999px', background: '#dcfce7', color: '#166534', fontSize: '0.78rem', fontWeight: 700 }}>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', padding: '0.35rem 0.75rem', borderRadius: '9999px', background: '#d3e6d5', color: '#3e6648', fontSize: '0.78rem', fontWeight: 700 }}>
             <CheckCircle2 size={14} /> APPROVED HOSPITAL
           </span>
         </div>
 
         {activeTab === 'profile' ? (
-          <div style={{ background: '#ffffff', borderRadius: '0.75rem', border: '1px solid #e2e8f0', padding: '1.75rem' }}>
-            <h2 style={{ fontSize: '1.2rem', fontWeight: 700, color: '#0f172a', margin: '0 0 1rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <Building2 size={20} color="#0284c7" /> Facility Profile
+          <div style={{ background: '#ffffff', borderRadius: '0.75rem', border: '1px solid #e2e6da', padding: '1.75rem' }}>
+            <h2 style={{ fontSize: '1.2rem', fontWeight: 700, color: '#2c3530', margin: '0 0 1rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+              <Building2 size={20} color="#2e6e7b" /> Facility Profile
             </h2>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1.25rem', fontSize: '0.9rem' }}>
               <div>
-                <span style={{ color: '#64748b', display: 'block', fontSize: '0.75rem' }}>Hospital / Institution Name</span>
+                <span style={{ color: '#657166', display: 'block', fontSize: '0.75rem' }}>Hospital / Institution Name</span>
                 <strong>{user?.hospitalName || user?.name}</strong>
               </div>
               <div>
-                <span style={{ color: '#64748b', display: 'block', fontSize: '0.75rem' }}>Contact Person</span>
+                <span style={{ color: '#657166', display: 'block', fontSize: '0.75rem' }}>Contact Person</span>
                 <strong>{user?.contactPerson || '—'}</strong>
               </div>
               <div>
-                <span style={{ color: '#64748b', display: 'block', fontSize: '0.75rem' }}>Official Email</span>
+                <span style={{ color: '#657166', display: 'block', fontSize: '0.75rem' }}>Official Email</span>
                 <strong style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}><Mail size={14} /> {user?.email}</strong>
               </div>
               <div>
-                <span style={{ color: '#64748b', display: 'block', fontSize: '0.75rem' }}>Phone Number</span>
+                <span style={{ color: '#657166', display: 'block', fontSize: '0.75rem' }}>Phone Number</span>
                 <strong style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}><Phone size={14} /> {user?.phone || '—'}</strong>
               </div>
               <div style={{ gridColumn: '1 / -1' }}>
-                <span style={{ color: '#64748b', display: 'block', fontSize: '0.75rem' }}>Address</span>
+                <span style={{ color: '#657166', display: 'block', fontSize: '0.75rem' }}>Address</span>
                 <strong style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}><MapPin size={14} /> {user?.address || '—'}</strong>
               </div>
               <div>
-                <span style={{ color: '#64748b', display: 'block', fontSize: '0.75rem' }}>Linked Facility ID</span>
-                <code style={{ fontSize: '0.8rem', background: '#f1f5f9', padding: '0.15rem 0.4rem', borderRadius: '0.25rem' }}>{user?.facilityId || 'Pending assignment'}</code>
+                <span style={{ color: '#657166', display: 'block', fontSize: '0.75rem' }}>Linked Facility ID</span>
+                <code style={{ fontSize: '0.8rem', background: '#f2f5ef', padding: '0.15rem 0.4rem', borderRadius: '0.25rem' }}>{user?.facilityId || 'Pending assignment'}</code>
               </div>
               <div>
-                <span style={{ color: '#64748b', display: 'block', fontSize: '0.75rem' }}>Sheet Sync Status</span>
+                <span style={{ color: '#657166', display: 'block', fontSize: '0.75rem' }}>Sheet Sync Status</span>
                 <strong>{facilitySheet?.syncStatus || 'NEVER_SYNCED'}</strong>
                 {facilitySheet?.lastSuccessfulSyncAt && (
-                  <div style={{ fontSize: '0.75rem', color: '#64748b' }}>
+                  <div style={{ fontSize: '0.75rem', color: '#657166' }}>
                     Last synced: {new Date(facilitySheet.lastSuccessfulSyncAt).toLocaleString()}
                   </div>
                 )}
@@ -187,13 +187,13 @@ export const HospitalDashboardPage: React.FC = () => {
             </div>
 
             {sheetNotice && (
-              <div style={{ marginTop: '1rem', padding: '0.75rem', borderRadius: '0.5rem', background: '#eff6ff', border: '1px solid #bfdbfe', color: '#1e40af', fontSize: '0.85rem' }}>
+              <div style={{ marginTop: '1rem', padding: '0.75rem', borderRadius: '0.5rem', background: '#eaf0e8', border: '1px solid #cfd6c4', color: '#48524a', fontSize: '0.85rem' }}>
                 {sheetNotice}
               </div>
             )}
 
-            <form onSubmit={handleSaveFacilitySettings} style={{ marginTop: '1.5rem', borderTop: '1px solid #e2e8f0', paddingTop: '1.25rem' }}>
-              <h3 style={{ fontSize: '1rem', fontWeight: 700, color: '#0f172a', margin: '0 0 0.75rem' }}>
+            <form onSubmit={handleSaveFacilitySettings} style={{ marginTop: '1.5rem', borderTop: '1px solid #e2e6da', paddingTop: '1.25rem' }}>
+              <h3 style={{ fontSize: '1rem', fontWeight: 700, color: '#2c3530', margin: '0 0 0.75rem' }}>
                 Location Coordinates &amp; Address
               </h3>
               <div className="form-grid" style={{ marginBottom: '0.75rem' }}>
@@ -273,49 +273,49 @@ export const HospitalDashboardPage: React.FC = () => {
             {activeTab === 'dashboard' && (
               <>
                 {sheetNotice && (
-                  <div style={{ marginBottom: '1rem', padding: '0.75rem 1rem', borderRadius: '0.5rem', background: '#eff6ff', border: '1px solid #bfdbfe', color: '#1e40af', fontSize: '0.85rem' }}>
+                  <div style={{ marginBottom: '1rem', padding: '0.75rem 1rem', borderRadius: '0.5rem', background: '#eaf0e8', border: '1px solid #cfd6c4', color: '#48524a', fontSize: '0.85rem' }}>
                     {sheetNotice}
                   </div>
                 )}
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '1rem', marginBottom: '2rem' }}>
-                  <div style={{ background: '#ffffff', padding: '1.25rem', borderRadius: '0.5rem', border: '1px solid #e2e8f0' }}>
+                  <div style={{ background: '#ffffff', padding: '1.25rem', borderRadius: '0.5rem', border: '1px solid #e2e6da' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <span style={{ fontSize: '0.8rem', fontWeight: 600, color: '#64748b' }}>BLOOD BATCHES (SYNCED)</span>
-                      <Droplet size={18} color="#ef4444" />
+                      <span style={{ fontSize: '0.8rem', fontWeight: 600, color: '#657166' }}>BLOOD BATCHES (SYNCED)</span>
+                      <Droplet size={18} color="#d0694f" />
                     </div>
-                    <div style={{ fontSize: '1.75rem', fontWeight: 800, color: '#0f172a', marginTop: '0.5rem' }}>
+                    <div style={{ fontSize: '1.75rem', fontWeight: 800, color: '#2c3530', marginTop: '0.5rem' }}>
                       {loadingInv ? '—' : bloodBatches.length}
                     </div>
-                    <Link to="/blood-inventory" style={{ fontSize: '0.8rem', color: '#0284c7', fontWeight: 600, textDecoration: 'none', display: 'inline-block', marginTop: '0.5rem' }}>
+                    <Link to="/blood-inventory" style={{ fontSize: '0.8rem', color: '#2e6e7b', fontWeight: 600, textDecoration: 'none', display: 'inline-block', marginTop: '0.5rem' }}>
                       View Blood Inventory →
                     </Link>
                   </div>
 
-                  <div style={{ background: '#ffffff', padding: '1.25rem', borderRadius: '0.5rem', border: '1px solid #e2e8f0' }}>
+                  <div style={{ background: '#ffffff', padding: '1.25rem', borderRadius: '0.5rem', border: '1px solid #e2e6da' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <span style={{ fontSize: '0.8rem', fontWeight: 600, color: '#64748b' }}>MEDICINE BATCHES (SYNCED)</span>
-                      <Pill size={18} color="#3b82f6" />
+                      <span style={{ fontSize: '0.8rem', fontWeight: 600, color: '#657166' }}>MEDICINE BATCHES (SYNCED)</span>
+                      <Pill size={18} color="#7e8b7f" />
                     </div>
-                    <div style={{ fontSize: '1.75rem', fontWeight: 800, color: '#0f172a', marginTop: '0.5rem' }}>
+                    <div style={{ fontSize: '1.75rem', fontWeight: 800, color: '#2c3530', marginTop: '0.5rem' }}>
                       {loadingInv ? '—' : medBatches.length}
                     </div>
                   </div>
 
-                  <div style={{ background: '#ffffff', padding: '1.25rem', borderRadius: '0.5rem', border: '1px solid #e2e8f0' }}>
+                  <div style={{ background: '#ffffff', padding: '1.25rem', borderRadius: '0.5rem', border: '1px solid #e2e6da' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <span style={{ fontSize: '0.8rem', fontWeight: 600, color: '#64748b' }}>GOOGLE SHEETS SYNC</span>
-                      {facilitySheet?.isStale ? <AlertTriangle size={18} color="#f59e0b" /> : <RefreshCw size={18} color="#16a34a" />}
+                      <span style={{ fontSize: '0.8rem', fontWeight: 600, color: '#657166' }}>GOOGLE SHEETS SYNC</span>
+                      {facilitySheet?.isStale ? <AlertTriangle size={18} color="#d9a15c" /> : <RefreshCw size={18} color="#5c8a66" />}
                     </div>
-                    <div style={{ fontSize: '1rem', fontWeight: 700, color: '#0f172a', marginTop: '0.5rem' }}>
+                    <div style={{ fontSize: '1rem', fontWeight: 700, color: '#2c3530', marginTop: '0.5rem' }}>
                       {facilitySheet?.sheetUrl ? facilitySheet.syncStatus || 'CONNECTED' : 'NOT CONNECTED'}
                     </div>
-                    <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: '0.25rem' }}>
+                    <div style={{ fontSize: '0.75rem', color: '#657166', marginTop: '0.25rem' }}>
                       {facilitySheet?.lastSuccessfulSyncAt
                         ? `Last synced: ${new Date(facilitySheet.lastSuccessfulSyncAt).toLocaleString()}`
                         : 'Not synced yet'}
                     </div>
                     {facilitySheet?.lastSyncError && (
-                      <div style={{ fontSize: '0.74rem', color: '#dc2626', marginTop: '0.25rem' }}>
+                      <div style={{ fontSize: '0.74rem', color: '#b8503a', marginTop: '0.25rem' }}>
                         {facilitySheet.lastSyncError}
                       </div>
                     )}
@@ -329,20 +329,20 @@ export const HospitalDashboardPage: React.FC = () => {
                       >
                         <RefreshCw size={13} /> {syncing ? 'Syncing...' : 'Sync Now'}
                       </button>
-                      <Link to="/hospital-dashboard?tab=profile" style={{ fontSize: '0.78rem', color: '#0284c7', fontWeight: 600, textDecoration: 'none', alignSelf: 'center' }}>
+                      <Link to="/hospital-dashboard?tab=profile" style={{ fontSize: '0.78rem', color: '#2e6e7b', fontWeight: 600, textDecoration: 'none', alignSelf: 'center' }}>
                         Update Google Sheet Link →
                       </Link>
                     </div>
-                    <div style={{ marginTop: '0.5rem', paddingTop: '0.5rem', borderTop: '1px solid #f1f5f9', fontSize: '0.75rem' }}>
+                    <div style={{ marginTop: '0.5rem', paddingTop: '0.5rem', borderTop: '1px solid #f2f5ef', fontSize: '0.75rem' }}>
                       <a
                         href={OFFICIAL_TEMPLATE_URL}
                         target="_blank"
                         rel="noopener noreferrer"
-                        style={{ color: '#0f172a', fontWeight: 600, textDecoration: 'underline' }}
+                        style={{ color: '#2c3530', fontWeight: 600, textDecoration: 'underline' }}
                       >
                         Open LifeLink Inventory Template
                       </a>
-                      <span style={{ color: '#64748b' }}> (File → Make a copy, then paste your link)</span>
+                      <span style={{ color: '#657166' }}> (File → Make a copy, then paste your link)</span>
                     </div>
                   </div>
                 </div>

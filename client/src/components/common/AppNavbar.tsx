@@ -32,8 +32,8 @@ export const AppNavbar: React.FC = () => {
       className="app-header"
       style={{
         padding: '0.75rem 1.5rem',
-        background: '#ffffff',
-        borderBottom: '1px solid #e2e8f0',
+        background: 'rgba(255, 255, 255, 0.72)',
+        borderBottom: '1px solid #e2e6da',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',
@@ -52,7 +52,7 @@ export const AppNavbar: React.FC = () => {
         >
           <div
             style={{
-              background: '#2563eb',
+              background: '#657166',
               color: '#ffffff',
               padding: '0.4rem',
               borderRadius: '0.5rem',
@@ -64,10 +64,10 @@ export const AppNavbar: React.FC = () => {
             <Activity size={20} />
           </div>
           <div>
-            <div style={{ fontWeight: 800, fontSize: '1.1rem', color: '#0f172a', letterSpacing: '-0.025em', lineHeight: 1 }}>
+            <div style={{ fontWeight: 800, fontSize: '1.1rem', color: '#2c3530', letterSpacing: '-0.025em', lineHeight: 1 }}>
               LifeLink
             </div>
-            <div style={{ fontSize: '0.7rem', color: '#64748b', fontWeight: 500 }}>Health Network</div>
+            <div style={{ fontSize: '0.7rem', color: '#657166', fontWeight: 500 }}>Health Network</div>
           </div>
         </Link>
 
@@ -82,8 +82,8 @@ export const AppNavbar: React.FC = () => {
                   fontSize: '0.84rem',
                   fontWeight: 600,
                   textDecoration: 'none',
-                  color: isActive('/admin') ? '#2563eb' : '#475569',
-                  background: isActive('/admin') ? '#eff6ff' : 'transparent',
+                  color: isActive('/admin') ? '#657166' : '#535f56',
+                  background: isActive('/admin') ? '#eaf0e8' : 'transparent',
                   display: 'flex',
                   alignItems: 'center',
                   gap: '0.35rem',
@@ -99,8 +99,8 @@ export const AppNavbar: React.FC = () => {
                   fontSize: '0.84rem',
                   fontWeight: 600,
                   textDecoration: 'none',
-                  color: isActive('/admin/users') ? '#2563eb' : '#475569',
-                  background: isActive('/admin/users') ? '#eff6ff' : 'transparent',
+                  color: isActive('/admin/users') ? '#657166' : '#535f56',
+                  background: isActive('/admin/users') ? '#eaf0e8' : 'transparent',
                   display: 'flex',
                   alignItems: 'center',
                   gap: '0.35rem',
@@ -116,8 +116,8 @@ export const AppNavbar: React.FC = () => {
                   fontSize: '0.84rem',
                   fontWeight: 600,
                   textDecoration: 'none',
-                  color: location.search.includes('hospitals') ? '#2563eb' : '#475569',
-                  background: location.search.includes('hospitals') ? '#eff6ff' : 'transparent',
+                  color: location.search.includes('hospitals') ? '#657166' : '#535f56',
+                  background: location.search.includes('hospitals') ? '#eaf0e8' : 'transparent',
                   display: 'flex',
                   alignItems: 'center',
                   gap: '0.35rem',
@@ -133,8 +133,8 @@ export const AppNavbar: React.FC = () => {
                   fontSize: '0.84rem',
                   fontWeight: 600,
                   textDecoration: 'none',
-                  color: isActive('/admin/requests') ? '#2563eb' : '#475569',
-                  background: isActive('/admin/requests') ? '#eff6ff' : 'transparent',
+                  color: isActive('/admin/requests') ? '#657166' : '#535f56',
+                  background: isActive('/admin/requests') ? '#eaf0e8' : 'transparent',
                   display: 'flex',
                   alignItems: 'center',
                   gap: '0.35rem',
@@ -150,8 +150,8 @@ export const AppNavbar: React.FC = () => {
                   fontSize: '0.84rem',
                   fontWeight: 600,
                   textDecoration: 'none',
-                  color: isActive('/blood-inventory') ? '#2563eb' : '#475569',
-                  background: isActive('/blood-inventory') ? '#eff6ff' : 'transparent',
+                  color: isActive('/blood-inventory') ? '#657166' : '#535f56',
+                  background: isActive('/blood-inventory') ? '#eaf0e8' : 'transparent',
                   display: 'flex',
                   alignItems: 'center',
                   gap: '0.35rem',
@@ -167,8 +167,8 @@ export const AppNavbar: React.FC = () => {
                   fontSize: '0.84rem',
                   fontWeight: 600,
                   textDecoration: 'none',
-                  color: isActive('/medicine-inventory') ? '#2563eb' : '#475569',
-                  background: isActive('/medicine-inventory') ? '#eff6ff' : 'transparent',
+                  color: isActive('/medicine-inventory') ? '#657166' : '#535f56',
+                  background: isActive('/medicine-inventory') ? '#eaf0e8' : 'transparent',
                   display: 'flex',
                   alignItems: 'center',
                   gap: '0.35rem',
@@ -184,8 +184,8 @@ export const AppNavbar: React.FC = () => {
                   fontSize: '0.84rem',
                   fontWeight: 600,
                   textDecoration: 'none',
-                  color: isActive('/admin/settings') ? '#2563eb' : '#475569',
-                  background: isActive('/admin/settings') ? '#eff6ff' : 'transparent',
+                  color: isActive('/admin/settings') ? '#657166' : '#535f56',
+                  background: isActive('/admin/settings') ? '#eaf0e8' : 'transparent',
                   display: 'flex',
                   alignItems: 'center',
                   gap: '0.35rem',
@@ -206,8 +206,8 @@ export const AppNavbar: React.FC = () => {
                   fontSize: '0.84rem',
                   fontWeight: 600,
                   textDecoration: 'none',
-                  color: isActive('/dashboard') ? '#2563eb' : '#475569',
-                  background: isActive('/dashboard') ? '#eff6ff' : 'transparent',
+                  color: isActive('/dashboard') ? '#657166' : '#535f56',
+                  background: isActive('/dashboard') ? '#eaf0e8' : 'transparent',
                 }}
               >
                 Dashboard
@@ -220,8 +220,8 @@ export const AppNavbar: React.FC = () => {
                   fontSize: '0.84rem',
                   fontWeight: 600,
                   textDecoration: 'none',
-                  color: isActive('/availability/blood') ? '#2563eb' : '#475569',
-                  background: isActive('/availability/blood') ? '#eff6ff' : 'transparent',
+                  color: isActive('/availability/blood') ? '#657166' : '#535f56',
+                  background: isActive('/availability/blood') ? '#eaf0e8' : 'transparent',
                   display: 'flex',
                   alignItems: 'center',
                   gap: '0.35rem',
@@ -237,8 +237,8 @@ export const AppNavbar: React.FC = () => {
                   fontSize: '0.84rem',
                   fontWeight: 600,
                   textDecoration: 'none',
-                  color: isActive('/availability/medicine') ? '#2563eb' : '#475569',
-                  background: isActive('/availability/medicine') ? '#eff6ff' : 'transparent',
+                  color: isActive('/availability/medicine') ? '#657166' : '#535f56',
+                  background: isActive('/availability/medicine') ? '#eaf0e8' : 'transparent',
                   display: 'flex',
                   alignItems: 'center',
                   gap: '0.35rem',
@@ -254,8 +254,8 @@ export const AppNavbar: React.FC = () => {
                   fontSize: '0.84rem',
                   fontWeight: 600,
                   textDecoration: 'none',
-                  color: isActive('/requests/new') ? '#2563eb' : '#475569',
-                  background: isActive('/requests/new') ? '#eff6ff' : 'transparent',
+                  color: isActive('/requests/new') ? '#657166' : '#535f56',
+                  background: isActive('/requests/new') ? '#eaf0e8' : 'transparent',
                   display: 'flex',
                   alignItems: 'center',
                   gap: '0.35rem',
@@ -271,8 +271,8 @@ export const AppNavbar: React.FC = () => {
                   fontSize: '0.84rem',
                   fontWeight: 600,
                   textDecoration: 'none',
-                  color: isActive('/my-requests') ? '#2563eb' : '#475569',
-                  background: isActive('/my-requests') ? '#eff6ff' : 'transparent',
+                  color: isActive('/my-requests') ? '#657166' : '#535f56',
+                  background: isActive('/my-requests') ? '#eaf0e8' : 'transparent',
                   display: 'flex',
                   alignItems: 'center',
                   gap: '0.35rem',
@@ -288,8 +288,8 @@ export const AppNavbar: React.FC = () => {
                   fontSize: '0.84rem',
                   fontWeight: 600,
                   textDecoration: 'none',
-                  color: isActive('/profile') ? '#2563eb' : '#475569',
-                  background: isActive('/profile') ? '#eff6ff' : 'transparent',
+                  color: isActive('/profile') ? '#657166' : '#535f56',
+                  background: isActive('/profile') ? '#eaf0e8' : 'transparent',
                   display: 'flex',
                   alignItems: 'center',
                   gap: '0.35rem',
@@ -310,8 +310,8 @@ export const AppNavbar: React.FC = () => {
                   fontSize: '0.84rem',
                   fontWeight: 600,
                   textDecoration: 'none',
-                  color: isActive('/hospital') && !location.search ? '#2563eb' : '#475569',
-                  background: isActive('/hospital') && !location.search ? '#eff6ff' : 'transparent',
+                  color: isActive('/hospital') && !location.search ? '#657166' : '#535f56',
+                  background: isActive('/hospital') && !location.search ? '#eaf0e8' : 'transparent',
                   display: 'flex',
                   alignItems: 'center',
                   gap: '0.35rem',
@@ -327,8 +327,8 @@ export const AppNavbar: React.FC = () => {
                   fontSize: '0.84rem',
                   fontWeight: 600,
                   textDecoration: 'none',
-                  color: isActive('/blood-inventory') ? '#2563eb' : '#475569',
-                  background: isActive('/blood-inventory') ? '#eff6ff' : 'transparent',
+                  color: isActive('/blood-inventory') ? '#657166' : '#535f56',
+                  background: isActive('/blood-inventory') ? '#eaf0e8' : 'transparent',
                   display: 'flex',
                   alignItems: 'center',
                   gap: '0.35rem',
@@ -344,8 +344,8 @@ export const AppNavbar: React.FC = () => {
                   fontSize: '0.84rem',
                   fontWeight: 600,
                   textDecoration: 'none',
-                  color: isActive('/medicine-inventory') ? '#2563eb' : '#475569',
-                  background: isActive('/medicine-inventory') ? '#eff6ff' : 'transparent',
+                  color: isActive('/medicine-inventory') ? '#657166' : '#535f56',
+                  background: isActive('/medicine-inventory') ? '#eaf0e8' : 'transparent',
                   display: 'flex',
                   alignItems: 'center',
                   gap: '0.35rem',
@@ -361,8 +361,8 @@ export const AppNavbar: React.FC = () => {
                   fontSize: '0.84rem',
                   fontWeight: 600,
                   textDecoration: 'none',
-                  color: location.search.includes('requests') ? '#2563eb' : '#475569',
-                  background: location.search.includes('requests') ? '#eff6ff' : 'transparent',
+                  color: location.search.includes('requests') ? '#657166' : '#535f56',
+                  background: location.search.includes('requests') ? '#eaf0e8' : 'transparent',
                   display: 'flex',
                   alignItems: 'center',
                   gap: '0.35rem',
@@ -378,8 +378,8 @@ export const AppNavbar: React.FC = () => {
                   fontSize: '0.84rem',
                   fontWeight: 600,
                   textDecoration: 'none',
-                  color: location.search.includes('profile') ? '#2563eb' : '#475569',
-                  background: location.search.includes('profile') ? '#eff6ff' : 'transparent',
+                  color: location.search.includes('profile') ? '#657166' : '#535f56',
+                  background: location.search.includes('profile') ? '#eaf0e8' : 'transparent',
                   display: 'flex',
                   alignItems: 'center',
                   gap: '0.35rem',
@@ -395,8 +395,8 @@ export const AppNavbar: React.FC = () => {
                   fontSize: '0.84rem',
                   fontWeight: 600,
                   textDecoration: 'none',
-                  color: isActive('/profile') ? '#2563eb' : '#475569',
-                  background: isActive('/profile') ? '#eff6ff' : 'transparent',
+                  color: isActive('/profile') ? '#657166' : '#535f56',
+                  background: isActive('/profile') ? '#eaf0e8' : 'transparent',
                   display: 'flex',
                   alignItems: 'center',
                   gap: '0.35rem',
@@ -412,10 +412,10 @@ export const AppNavbar: React.FC = () => {
       {/* Right User Bar */}
       <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
         <div style={{ textAlign: 'right' }}>
-          <div style={{ fontSize: '0.85rem', fontWeight: 600, color: '#1e293b' }}>
+          <div style={{ fontSize: '0.85rem', fontWeight: 600, color: '#36403a' }}>
             {user?.fullName || user?.name || user?.email}
           </div>
-          <div style={{ fontSize: '0.72rem', color: '#64748b' }}>
+          <div style={{ fontSize: '0.72rem', color: '#657166' }}>
             <span
               style={{
                 display: 'inline-block',
@@ -424,8 +424,8 @@ export const AppNavbar: React.FC = () => {
                 fontSize: '0.68rem',
                 fontWeight: 700,
                 background:
-                  user?.role === 'ADMIN' ? '#dbeafe' : user?.role === 'HOSPITAL' ? '#e0f2fe' : '#f1f5f9',
-                color: user?.role === 'ADMIN' ? '#1e40af' : user?.role === 'HOSPITAL' ? '#0369a1' : '#475569',
+                  user?.role === 'ADMIN' ? '#daebe3' : user?.role === 'HOSPITAL' ? '#e4f2f5' : '#f2f5ef',
+                color: user?.role === 'ADMIN' ? '#48524a' : user?.role === 'HOSPITAL' ? '#2e6e7b' : '#535f56',
               }}
             >
               {user?.role}
@@ -441,10 +441,10 @@ export const AppNavbar: React.FC = () => {
             alignItems: 'center',
             gap: '0.35rem',
             padding: '0.45rem 0.75rem',
-            border: '1px solid #cbd5e1',
+            border: '1px solid #cfd6c4',
             borderRadius: '0.375rem',
             background: '#ffffff',
-            color: '#dc2626',
+            color: '#b8503a',
             fontSize: '0.82rem',
             fontWeight: 600,
             cursor: 'pointer',

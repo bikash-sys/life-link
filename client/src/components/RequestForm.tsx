@@ -458,8 +458,8 @@ export const RequestForm: React.FC<RequestFormProps> = ({ onCreated, initialValu
                     gap: '0.6rem',
                     padding: '0.75rem 0.9rem',
                     borderRadius: '0.5rem',
-                    border: requestScope === 'LOCAL' ? '2px solid #2563eb' : '1px solid #cbd5e1',
-                    background: requestScope === 'LOCAL' ? '#eff6ff' : '#ffffff',
+                    border: requestScope === 'LOCAL' ? '2px solid #657166' : '1px solid #cfd6c4',
+                    background: requestScope === 'LOCAL' ? '#eaf0e8' : '#ffffff',
                     cursor: 'pointer',
                   }}
                 >
@@ -472,8 +472,8 @@ export const RequestForm: React.FC<RequestFormProps> = ({ onCreated, initialValu
                     style={{ marginTop: '0.2rem' }}
                   />
                   <div>
-                    <strong style={{ display: 'block', color: '#0f172a', fontSize: '0.85rem' }}>LOCAL REQUEST</strong>
-                    <span style={{ fontSize: '0.78rem', color: '#475569' }}>
+                    <strong style={{ display: 'block', color: '#2c3530', fontSize: '0.85rem' }}>LOCAL REQUEST</strong>
+                    <span style={{ fontSize: '0.78rem', color: '#535f56' }}>
                       Your request will be visible only to hospitals in your city.
                     </span>
                   </div>
@@ -486,8 +486,8 @@ export const RequestForm: React.FC<RequestFormProps> = ({ onCreated, initialValu
                     gap: '0.6rem',
                     padding: '0.75rem 0.9rem',
                     borderRadius: '0.5rem',
-                    border: requestScope === 'NATIONWIDE' ? '2px solid #2563eb' : '1px solid #cbd5e1',
-                    background: requestScope === 'NATIONWIDE' ? '#eff6ff' : '#ffffff',
+                    border: requestScope === 'NATIONWIDE' ? '2px solid #657166' : '1px solid #cfd6c4',
+                    background: requestScope === 'NATIONWIDE' ? '#eaf0e8' : '#ffffff',
                     cursor: 'pointer',
                   }}
                 >
@@ -500,8 +500,8 @@ export const RequestForm: React.FC<RequestFormProps> = ({ onCreated, initialValu
                     style={{ marginTop: '0.2rem' }}
                   />
                   <div>
-                    <strong style={{ display: 'block', color: '#0f172a', fontSize: '0.85rem' }}>NATIONWIDE REQUEST</strong>
-                    <span style={{ fontSize: '0.78rem', color: '#475569' }}>
+                    <strong style={{ display: 'block', color: '#2c3530', fontSize: '0.85rem' }}>NATIONWIDE REQUEST</strong>
+                    <span style={{ fontSize: '0.78rem', color: '#535f56' }}>
                       Your request will be visible to hospitals across India.
                     </span>
                   </div>

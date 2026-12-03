@@ -30,15 +30,15 @@ export const RequestCreatePage: React.FC = () => {
   };
 
   return (
-    <div style={{ minHeight: '100vh', background: '#f8fafc' }}>
+    <div style={{ minHeight: '100vh', background: 'transparent' }}>
       <AppNavbar />
 
       <main style={{ maxWidth: '900px', margin: '2rem auto', padding: '0 1.5rem' }}>
         <div style={{ marginBottom: '1.5rem' }}>
-          <h1 style={{ fontSize: '1.75rem', fontWeight: 800, color: '#0f172a', margin: 0 }}>
+          <h1 style={{ fontSize: '1.75rem', fontWeight: 800, color: '#2c3530', margin: 0 }}>
             Raise Blood or Medicine Request
           </h1>
-          <p style={{ color: '#64748b', fontSize: '0.9rem', margin: '0.25rem 0 0' }}>
+          <p style={{ color: '#657166', fontSize: '0.9rem', margin: '0.25rem 0 0' }}>
             Confirm your required quantity, urgency, and destination facility to submit an official request.
           </p>
         </div>
@@ -46,8 +46,8 @@ export const RequestCreatePage: React.FC = () => {
         {createdRequest && (
           <div
             style={{
-              background: '#f0fdf4',
-              border: '1px solid #86efac',
+              background: '#e5f0e6',
+              border: '1px solid #a9cdb0',
               borderRadius: '0.75rem',
               padding: '1.25rem',
               marginBottom: '1.5rem',
@@ -59,12 +59,12 @@ export const RequestCreatePage: React.FC = () => {
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-              <CheckCircle2 size={24} color="#16a34a" />
+              <CheckCircle2 size={24} color="#5c8a66" />
               <div>
-                <div style={{ fontWeight: 700, color: '#166534' }}>
+                <div style={{ fontWeight: 700, color: '#3e6648' }}>
                   Request Created — {createdRequest.requestNumber || createdRequest.id}
                 </div>
-                <div style={{ fontSize: '0.85rem', color: '#15803d' }}>
+                <div style={{ fontSize: '0.85rem', color: '#4c7856' }}>
                   Current Status: <strong>{createdRequest.status}</strong> | Facilities will review and respond.
                 </div>
               </div>
@@ -76,7 +76,7 @@ export const RequestCreatePage: React.FC = () => {
                 alignItems: 'center',
                 gap: '0.35rem',
                 padding: '0.5rem 1rem',
-                background: '#16a34a',
+                background: '#5c8a66',
                 color: '#ffffff',
                 borderRadius: '0.375rem',
                 fontSize: '0.85rem',

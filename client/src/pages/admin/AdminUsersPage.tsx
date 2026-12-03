@@ -143,14 +143,14 @@ export const AdminUsersPage: React.FC = () => {
   };
 
   return (
-    <div style={{ minHeight: '100vh', background: '#f8fafc' }}>
+    <div style={{ minHeight: '100vh', background: 'transparent' }}>
       <AppNavbar />
 
       <main style={{ maxWidth: '1200px', margin: '2rem auto', padding: '0 1.5rem' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
           <div>
-            <h1 style={{ fontSize: '1.75rem', fontWeight: 800, color: '#0f172a', margin: 0 }}>User Management</h1>
-            <p style={{ color: '#64748b', fontSize: '0.9rem', margin: '0.25rem 0 0' }}>
+            <h1 style={{ fontSize: '1.75rem', fontWeight: 800, color: '#2c3530', margin: 0 }}>User Management</h1>
+            <p style={{ color: '#657166', fontSize: '0.9rem', margin: '0.25rem 0 0' }}>
               Search, filter, inspect request histories, and manage registered platform accounts.
             </p>
           </div>
@@ -163,8 +163,8 @@ export const AdminUsersPage: React.FC = () => {
               padding: '0.5rem 0.85rem',
               borderRadius: '0.375rem',
               background: '#ffffff',
-              border: '1px solid #cbd5e1',
-              color: '#475569',
+              border: '1px solid #cfd6c4',
+              color: '#535f56',
               fontWeight: 600,
               fontSize: '0.85rem',
               cursor: 'pointer',
@@ -175,10 +175,10 @@ export const AdminUsersPage: React.FC = () => {
         </div>
 
         {/* Filters & Search */}
-        <div style={{ background: '#ffffff', padding: '1rem', borderRadius: '0.5rem', border: '1px solid #e2e8f0', marginBottom: '1.5rem', display: 'flex', gap: '0.75rem', flexWrap: 'wrap', alignItems: 'flex-end' }}>
+        <div style={{ background: '#ffffff', padding: '1rem', borderRadius: '0.5rem', border: '1px solid #e2e6da', marginBottom: '1.5rem', display: 'flex', gap: '0.75rem', flexWrap: 'wrap', alignItems: 'flex-end' }}>
           <form onSubmit={handleSearchSubmit} style={{ display: 'flex', flex: 1, minWidth: '240px', gap: '0.5rem' }}>
             <div style={{ position: 'relative', flex: 1 }}>
-              <Search size={16} style={{ position: 'absolute', left: '0.75rem', top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
+              <Search size={16} style={{ position: 'absolute', left: '0.75rem', top: '50%', transform: 'translateY(-50%)', color: '#949e95' }} />
               <input
                 type="text"
                 aria-label="Search users"
@@ -189,7 +189,7 @@ export const AdminUsersPage: React.FC = () => {
                   width: '100%',
                   padding: '0.55rem 0.75rem 0.55rem 2.25rem',
                   borderRadius: '0.375rem',
-                  border: '1px solid #cbd5e1',
+                  border: '1px solid #cfd6c4',
                   fontSize: '0.875rem',
                 }}
               />
@@ -199,7 +199,7 @@ export const AdminUsersPage: React.FC = () => {
               style={{
                 padding: '0.55rem 1rem',
                 borderRadius: '0.375rem',
-                background: '#2563eb',
+                background: '#657166',
                 color: '#ffffff',
                 border: 'none',
                 fontWeight: 600,
@@ -212,12 +212,12 @@ export const AdminUsersPage: React.FC = () => {
           </form>
 
           <div>
-            <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 600, color: '#64748b', marginBottom: '0.2rem' }}>Role</label>
+            <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 600, color: '#657166', marginBottom: '0.2rem' }}>Role</label>
             <select
               aria-label="Filter by role"
               value={roleFilter}
               onChange={(e) => setRoleFilter(e.target.value)}
-              style={{ padding: '0.5rem 0.7rem', borderRadius: '0.375rem', border: '1px solid #cbd5e1', fontSize: '0.85rem', background: '#ffffff' }}
+              style={{ padding: '0.5rem 0.7rem', borderRadius: '0.375rem', border: '1px solid #cfd6c4', fontSize: '0.85rem', background: '#ffffff' }}
             >
               <option value="">All Roles</option>
               <option value="USER">Citizens (USER)</option>
@@ -227,12 +227,12 @@ export const AdminUsersPage: React.FC = () => {
           </div>
 
           <div>
-            <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 600, color: '#64748b', marginBottom: '0.2rem' }}>Status</label>
+            <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 600, color: '#657166', marginBottom: '0.2rem' }}>Status</label>
             <select
               aria-label="Filter by status"
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              style={{ padding: '0.5rem 0.7rem', borderRadius: '0.375rem', border: '1px solid #cbd5e1', fontSize: '0.85rem', background: '#ffffff' }}
+              style={{ padding: '0.5rem 0.7rem', borderRadius: '0.375rem', border: '1px solid #cfd6c4', fontSize: '0.85rem', background: '#ffffff' }}
             >
               <option value="">All Statuses</option>
               <option value="ACTIVE">Active</option>
@@ -241,45 +241,45 @@ export const AdminUsersPage: React.FC = () => {
           </div>
 
           <div>
-            <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 600, color: '#64748b', marginBottom: '0.2rem' }}>Registered From</label>
+            <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 600, color: '#657166', marginBottom: '0.2rem' }}>Registered From</label>
             <input
               type="date"
               aria-label="Registered from date"
               value={createdFrom}
               onChange={(e) => setCreatedFrom(e.target.value)}
-              style={{ padding: '0.47rem 0.6rem', borderRadius: '0.375rem', border: '1px solid #cbd5e1', fontSize: '0.83rem' }}
+              style={{ padding: '0.47rem 0.6rem', borderRadius: '0.375rem', border: '1px solid #cfd6c4', fontSize: '0.83rem' }}
             />
           </div>
 
           <div>
-            <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 600, color: '#64748b', marginBottom: '0.2rem' }}>Registered To</label>
+            <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 600, color: '#657166', marginBottom: '0.2rem' }}>Registered To</label>
             <input
               type="date"
               aria-label="Registered to date"
               value={createdTo}
               onChange={(e) => setCreatedTo(e.target.value)}
-              style={{ padding: '0.47rem 0.6rem', borderRadius: '0.375rem', border: '1px solid #cbd5e1', fontSize: '0.83rem' }}
+              style={{ padding: '0.47rem 0.6rem', borderRadius: '0.375rem', border: '1px solid #cfd6c4', fontSize: '0.83rem' }}
             />
           </div>
         </div>
 
         {error && (
-          <div style={{ padding: '1rem', borderRadius: '0.5rem', background: '#fef2f2', border: '1px solid #fecaca', color: '#dc2626', marginBottom: '1.5rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div style={{ padding: '1rem', borderRadius: '0.5rem', background: '#fbeae3', border: '1px solid #f3c3b2', color: '#b8503a', marginBottom: '1.5rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <span>{error}</span>
-            <button onClick={() => void loadUsers()} style={{ background: '#dc2626', color: '#fff', border: 'none', padding: '0.35rem 0.75rem', borderRadius: '0.25rem', cursor: 'pointer', fontSize: '0.8rem' }}>Retry</button>
+            <button onClick={() => void loadUsers()} style={{ background: '#b8503a', color: '#fff', border: 'none', padding: '0.35rem 0.75rem', borderRadius: '0.25rem', cursor: 'pointer', fontSize: '0.8rem' }}>Retry</button>
           </div>
         )}
 
         {/* Users Table */}
-        <div style={{ background: '#ffffff', borderRadius: '0.5rem', border: '1px solid #e2e8f0', overflowX: 'auto' }}>
+        <div style={{ background: '#ffffff', borderRadius: '0.5rem', border: '1px solid #e2e6da', overflowX: 'auto' }}>
           {loading ? (
-            <div style={{ padding: '3rem', textAlign: 'center', color: '#64748b' }}>Loading users...</div>
+            <div style={{ padding: '3rem', textAlign: 'center', color: '#657166' }}>Loading users...</div>
           ) : users.length === 0 ? (
-            <div style={{ padding: '3rem', textAlign: 'center', color: '#64748b' }}>No users match your search filters.</div>
+            <div style={{ padding: '3rem', textAlign: 'center', color: '#657166' }}>No users match your search filters.</div>
           ) : (
             <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.875rem' }}>
               <thead>
-                <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0', color: '#64748b', fontSize: '0.75rem', textTransform: 'uppercase' }}>
+                <tr style={{ background: '#f8f4ee', borderBottom: '1px solid #e2e6da', color: '#657166', fontSize: '0.75rem', textTransform: 'uppercase' }}>
                   <th style={{ padding: '0.75rem 1rem' }}>User / Email</th>
                   <th style={{ padding: '0.75rem 1rem' }}>Phone</th>
                   <th style={{ padding: '0.75rem 1rem' }}>Role</th>
@@ -292,12 +292,12 @@ export const AdminUsersPage: React.FC = () => {
                 {users.map((u) => {
                   const isActiveStatus = (u.status || 'ACTIVE') === 'ACTIVE';
                   return (
-                    <tr key={u.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                    <tr key={u.id} style={{ borderBottom: '1px solid #f2f5ef' }}>
                       <td style={{ padding: '0.85rem 1rem' }}>
-                        <div style={{ fontWeight: 600, color: '#0f172a' }}>{u.fullName}</div>
-                        <div style={{ fontSize: '0.75rem', color: '#64748b' }}>{u.email}</div>
+                        <div style={{ fontWeight: 600, color: '#2c3530' }}>{u.fullName}</div>
+                        <div style={{ fontSize: '0.75rem', color: '#657166' }}>{u.email}</div>
                       </td>
-                      <td style={{ padding: '0.85rem 1rem', color: '#334155' }}>{u.phone || '—'}</td>
+                      <td style={{ padding: '0.85rem 1rem', color: '#434e46' }}>{u.phone || '—'}</td>
                       <td style={{ padding: '0.85rem 1rem' }}>
                         <span
                           style={{
@@ -306,8 +306,8 @@ export const AdminUsersPage: React.FC = () => {
                             borderRadius: '0.25rem',
                             fontSize: '0.7rem',
                             fontWeight: 700,
-                            background: u.role === 'ADMIN' ? '#dbeafe' : u.role === 'HOSPITAL' ? '#e0f2fe' : '#f1f5f9',
-                            color: u.role === 'ADMIN' ? '#1e40af' : u.role === 'HOSPITAL' ? '#0369a1' : '#475569',
+                            background: u.role === 'ADMIN' ? '#daebe3' : u.role === 'HOSPITAL' ? '#e4f2f5' : '#f2f5ef',
+                            color: u.role === 'ADMIN' ? '#48524a' : u.role === 'HOSPITAL' ? '#2e6e7b' : '#535f56',
                           }}
                         >
                           {u.role}
@@ -321,14 +321,14 @@ export const AdminUsersPage: React.FC = () => {
                             borderRadius: '0.25rem',
                             fontSize: '0.7rem',
                             fontWeight: 700,
-                            background: isActiveStatus ? '#dcfce7' : '#fee2e2',
-                            color: isActiveStatus ? '#166534' : '#991b1b',
+                            background: isActiveStatus ? '#d3e6d5' : '#f8dcd1',
+                            color: isActiveStatus ? '#3e6648' : '#8c3a27',
                           }}
                         >
                           {isActiveStatus ? 'ACTIVE' : 'SUSPENDED'}
                         </span>
                       </td>
-                      <td style={{ padding: '0.85rem 1rem', color: '#64748b', fontSize: '0.8rem' }}>
+                      <td style={{ padding: '0.85rem 1rem', color: '#657166', fontSize: '0.8rem' }}>
                         {u.createdAt ? new Date(u.createdAt).toLocaleDateString() : '—'}
                       </td>
                       <td style={{ padding: '0.85rem 1rem', textAlign: 'right' }}>
@@ -337,9 +337,9 @@ export const AdminUsersPage: React.FC = () => {
                           style={{
                             padding: '0.35rem 0.65rem',
                             borderRadius: '0.25rem',
-                            background: '#f8fafc',
-                            border: '1px solid #cbd5e1',
-                            color: '#2563eb',
+                            background: '#f8f4ee',
+                            border: '1px solid #cfd6c4',
+                            color: '#657166',
                             fontWeight: 600,
                             fontSize: '0.75rem',
                             cursor: 'pointer',
@@ -363,7 +363,7 @@ export const AdminUsersPage: React.FC = () => {
           style={{
             position: 'fixed',
             inset: 0,
-            background: 'rgba(15, 23, 42, 0.5)',
+            background: 'rgba(44, 53, 48, 0.5)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
@@ -393,29 +393,29 @@ export const AdminUsersPage: React.FC = () => {
                 border: 'none',
                 background: 'transparent',
                 cursor: 'pointer',
-                color: '#64748b',
+                color: '#657166',
               }}
             >
               <X size={20} />
             </button>
 
-            <h2 style={{ fontSize: '1.25rem', fontWeight: 800, color: '#0f172a', margin: '0 0 0.75rem' }}>
+            <h2 style={{ fontSize: '1.25rem', fontWeight: 800, color: '#2c3530', margin: '0 0 0.75rem' }}>
               User Account Information
             </h2>
 
             {actionError && (
-              <div style={{ padding: '0.75rem', borderRadius: '0.375rem', background: '#fef2f2', color: '#dc2626', fontSize: '0.85rem', marginBottom: '1rem' }}>
+              <div style={{ padding: '0.75rem', borderRadius: '0.375rem', background: '#fbeae3', color: '#b8503a', fontSize: '0.85rem', marginBottom: '1rem' }}>
                 {actionError}
               </div>
             )}
             {actionSuccess && (
-              <div style={{ padding: '0.75rem', borderRadius: '0.375rem', background: '#f0fdf4', color: '#166534', fontSize: '0.85rem', marginBottom: '1rem' }}>
+              <div style={{ padding: '0.75rem', borderRadius: '0.375rem', background: '#e5f0e6', color: '#3e6648', fontSize: '0.85rem', marginBottom: '1rem' }}>
                 {actionSuccess}
               </div>
             )}
 
             {isEditing ? (
-              <form onSubmit={handleSaveEdit} style={{ marginBottom: '1.25rem', padding: '1rem', background: '#f8fafc', borderRadius: '0.5rem', border: '1px solid #e2e8f0' }}>
+              <form onSubmit={handleSaveEdit} style={{ marginBottom: '1.25rem', padding: '1rem', background: '#f8f4ee', borderRadius: '0.5rem', border: '1px solid #e2e6da' }}>
                 <div style={{ marginBottom: '0.75rem' }}>
                   <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, marginBottom: '0.25rem' }}>Full Name</label>
                   <input
@@ -423,7 +423,7 @@ export const AdminUsersPage: React.FC = () => {
                     required
                     value={editFullName}
                     onChange={(e) => setEditFullName(e.target.value)}
-                    style={{ width: '100%', padding: '0.5rem', borderRadius: '0.375rem', border: '1px solid #cbd5e1' }}
+                    style={{ width: '100%', padding: '0.5rem', borderRadius: '0.375rem', border: '1px solid #cfd6c4' }}
                   />
                 </div>
                 <div style={{ marginBottom: '0.75rem' }}>
@@ -433,48 +433,48 @@ export const AdminUsersPage: React.FC = () => {
                     required
                     value={editPhone}
                     onChange={(e) => setEditPhone(e.target.value)}
-                    style={{ width: '100%', padding: '0.5rem', borderRadius: '0.375rem', border: '1px solid #cbd5e1' }}
+                    style={{ width: '100%', padding: '0.5rem', borderRadius: '0.375rem', border: '1px solid #cfd6c4' }}
                   />
                 </div>
                 <div style={{ display: 'flex', gap: '0.5rem' }}>
-                  <button type="submit" style={{ padding: '0.45rem 0.9rem', borderRadius: '0.375rem', background: '#2563eb', color: '#fff', border: 'none', fontWeight: 600, fontSize: '0.8rem', cursor: 'pointer' }}>Save Changes</button>
-                  <button type="button" onClick={() => setIsEditing(false)} style={{ padding: '0.45rem 0.9rem', borderRadius: '0.375rem', background: '#fff', border: '1px solid #cbd5e1', fontSize: '0.8rem', cursor: 'pointer' }}>Cancel</button>
+                  <button type="submit" style={{ padding: '0.45rem 0.9rem', borderRadius: '0.375rem', background: '#657166', color: '#fff', border: 'none', fontWeight: 600, fontSize: '0.8rem', cursor: 'pointer' }}>Save Changes</button>
+                  <button type="button" onClick={() => setIsEditing(false)} style={{ padding: '0.45rem 0.9rem', borderRadius: '0.375rem', background: '#fff', border: '1px solid #cfd6c4', fontSize: '0.8rem', cursor: 'pointer' }}>Cancel</button>
                 </div>
               </form>
             ) : (
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem', marginBottom: '1.25rem', fontSize: '0.85rem' }}>
                 <div>
-                  <span style={{ color: '#64748b', display: 'block', fontSize: '0.75rem' }}>Full Name</span>
+                  <span style={{ color: '#657166', display: 'block', fontSize: '0.75rem' }}>Full Name</span>
                   <strong>{selectedUser.fullName}</strong>
                 </div>
                 <div>
-                  <span style={{ color: '#64748b', display: 'block', fontSize: '0.75rem' }}>Email Address</span>
+                  <span style={{ color: '#657166', display: 'block', fontSize: '0.75rem' }}>Email Address</span>
                   <strong>{selectedUser.email}</strong>
                 </div>
                 <div>
-                  <span style={{ color: '#64748b', display: 'block', fontSize: '0.75rem' }}>Phone Number</span>
+                  <span style={{ color: '#657166', display: 'block', fontSize: '0.75rem' }}>Phone Number</span>
                   <strong>{selectedUser.phone || '—'}</strong>
                 </div>
                 <div>
-                  <span style={{ color: '#64748b', display: 'block', fontSize: '0.75rem' }}>User Role</span>
+                  <span style={{ color: '#657166', display: 'block', fontSize: '0.75rem' }}>User Role</span>
                   <strong>{selectedUser.role}</strong>
                 </div>
                 <div>
-                  <span style={{ color: '#64748b', display: 'block', fontSize: '0.75rem' }}>Account Status</span>
-                  <strong style={{ color: (selectedUser.status || 'ACTIVE') === 'ACTIVE' ? '#16a34a' : '#dc2626' }}>
+                  <span style={{ color: '#657166', display: 'block', fontSize: '0.75rem' }}>Account Status</span>
+                  <strong style={{ color: (selectedUser.status || 'ACTIVE') === 'ACTIVE' ? '#5c8a66' : '#b8503a' }}>
                     {selectedUser.status || 'ACTIVE'}
                   </strong>
                 </div>
                 <div>
-                  <span style={{ color: '#64748b', display: 'block', fontSize: '0.75rem' }}>User ID</span>
-                  <code style={{ fontSize: '0.72rem', background: '#f1f5f9', padding: '0.1rem 0.3rem', borderRadius: '0.2rem' }}>{selectedUser.id}</code>
+                  <span style={{ color: '#657166', display: 'block', fontSize: '0.75rem' }}>User ID</span>
+                  <code style={{ fontSize: '0.72rem', background: '#f2f5ef', padding: '0.1rem 0.3rem', borderRadius: '0.2rem' }}>{selectedUser.id}</code>
                 </div>
               </div>
             )}
 
             {showResetPwd && (
-              <form onSubmit={handleResetPassword} style={{ marginBottom: '1.25rem', padding: '1rem', background: '#fffbeb', borderRadius: '0.5rem', border: '1px solid #fde68a' }}>
-                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, marginBottom: '0.35rem', color: '#92400e' }}>
+              <form onSubmit={handleResetPassword} style={{ marginBottom: '1.25rem', padding: '1rem', background: '#fdf3e6', borderRadius: '0.5rem', border: '1px solid #f2d3a8' }}>
+                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, marginBottom: '0.35rem', color: '#7c5a25' }}>
                   Set Temporary / New Password (min 8 chars)
                 </label>
                 <div style={{ display: 'flex', gap: '0.5rem' }}>
@@ -485,53 +485,53 @@ export const AdminUsersPage: React.FC = () => {
                     value={resetPasswordInput}
                     onChange={(e) => setResetPasswordInput(e.target.value)}
                     placeholder="Enter new password"
-                    style={{ flex: 1, padding: '0.45rem', borderRadius: '0.375rem', border: '1px solid #cbd5e1' }}
+                    style={{ flex: 1, padding: '0.45rem', borderRadius: '0.375rem', border: '1px solid #cfd6c4' }}
                   />
-                  <button type="submit" style={{ padding: '0.45rem 0.9rem', borderRadius: '0.375rem', background: '#d97706', color: '#fff', border: 'none', fontWeight: 600, fontSize: '0.8rem', cursor: 'pointer' }}>Confirm Reset</button>
-                  <button type="button" onClick={() => setShowResetPwd(false)} style={{ padding: '0.45rem 0.75rem', borderRadius: '0.375rem', background: '#fff', border: '1px solid #cbd5e1', fontSize: '0.8rem', cursor: 'pointer' }}>Cancel</button>
+                  <button type="submit" style={{ padding: '0.45rem 0.9rem', borderRadius: '0.375rem', background: '#c68a3f', color: '#fff', border: 'none', fontWeight: 600, fontSize: '0.8rem', cursor: 'pointer' }}>Confirm Reset</button>
+                  <button type="button" onClick={() => setShowResetPwd(false)} style={{ padding: '0.45rem 0.75rem', borderRadius: '0.375rem', background: '#fff', border: '1px solid #cfd6c4', fontSize: '0.8rem', cursor: 'pointer' }}>Cancel</button>
                 </div>
               </form>
             )}
 
             {/* Request Summary */}
-            <h3 style={{ fontSize: '1rem', fontWeight: 700, color: '#0f172a', marginBottom: '0.75rem' }}>
+            <h3 style={{ fontSize: '1rem', fontWeight: 700, color: '#2c3530', marginBottom: '0.75rem' }}>
               Request History Summary
             </h3>
             {loadingDetail ? (
-              <div style={{ padding: '1.5rem', textAlign: 'center', color: '#64748b' }}>Loading history...</div>
+              <div style={{ padding: '1.5rem', textAlign: 'center', color: '#657166' }}>Loading history...</div>
             ) : detailData?.requestSummary ? (
               <div>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.5rem', marginBottom: '1rem' }}>
-                  <div style={{ background: '#f8fafc', padding: '0.5rem', borderRadius: '0.375rem', textAlign: 'center' }}>
-                    <div style={{ fontSize: '1.1rem', fontWeight: 800, color: '#0f172a' }}>{detailData.requestSummary.total}</div>
-                    <div style={{ fontSize: '0.7rem', color: '#64748b' }}>Total</div>
+                  <div style={{ background: '#f8f4ee', padding: '0.5rem', borderRadius: '0.375rem', textAlign: 'center' }}>
+                    <div style={{ fontSize: '1.1rem', fontWeight: 800, color: '#2c3530' }}>{detailData.requestSummary.total}</div>
+                    <div style={{ fontSize: '0.7rem', color: '#657166' }}>Total</div>
                   </div>
-                  <div style={{ background: '#fef9c3', padding: '0.5rem', borderRadius: '0.375rem', textAlign: 'center' }}>
-                    <div style={{ fontSize: '1.1rem', fontWeight: 800, color: '#854d0e' }}>{detailData.requestSummary.pending}</div>
-                    <div style={{ fontSize: '0.7rem', color: '#64748b' }}>Pending</div>
+                  <div style={{ background: '#fdf3e6', padding: '0.5rem', borderRadius: '0.375rem', textAlign: 'center' }}>
+                    <div style={{ fontSize: '1.1rem', fontWeight: 800, color: '#7c5a25' }}>{detailData.requestSummary.pending}</div>
+                    <div style={{ fontSize: '0.7rem', color: '#657166' }}>Pending</div>
                   </div>
-                  <div style={{ background: '#dbeafe', padding: '0.5rem', borderRadius: '0.375rem', textAlign: 'center' }}>
-                    <div style={{ fontSize: '1.1rem', fontWeight: 800, color: '#1e40af' }}>{detailData.requestSummary.approved}</div>
-                    <div style={{ fontSize: '0.7rem', color: '#64748b' }}>Approved</div>
+                  <div style={{ background: '#daebe3', padding: '0.5rem', borderRadius: '0.375rem', textAlign: 'center' }}>
+                    <div style={{ fontSize: '1.1rem', fontWeight: 800, color: '#48524a' }}>{detailData.requestSummary.approved}</div>
+                    <div style={{ fontSize: '0.7rem', color: '#657166' }}>Approved</div>
                   </div>
-                  <div style={{ background: '#dcfce7', padding: '0.5rem', borderRadius: '0.375rem', textAlign: 'center' }}>
-                    <div style={{ fontSize: '1.1rem', fontWeight: 800, color: '#166534' }}>{detailData.requestSummary.completed}</div>
-                    <div style={{ fontSize: '0.7rem', color: '#64748b' }}>Completed</div>
+                  <div style={{ background: '#d3e6d5', padding: '0.5rem', borderRadius: '0.375rem', textAlign: 'center' }}>
+                    <div style={{ fontSize: '1.1rem', fontWeight: 800, color: '#3e6648' }}>{detailData.requestSummary.completed}</div>
+                    <div style={{ fontSize: '0.7rem', color: '#657166' }}>Completed</div>
                   </div>
-                  <div style={{ background: '#fee2e2', padding: '0.5rem', borderRadius: '0.375rem', textAlign: 'center' }}>
-                    <div style={{ fontSize: '1.1rem', fontWeight: 800, color: '#991b1b' }}>{detailData.requestSummary.rejected}</div>
-                    <div style={{ fontSize: '0.7rem', color: '#64748b' }}>Rejected</div>
+                  <div style={{ background: '#f8dcd1', padding: '0.5rem', borderRadius: '0.375rem', textAlign: 'center' }}>
+                    <div style={{ fontSize: '1.1rem', fontWeight: 800, color: '#8c3a27' }}>{detailData.requestSummary.rejected}</div>
+                    <div style={{ fontSize: '0.7rem', color: '#657166' }}>Rejected</div>
                   </div>
-                  <div style={{ background: '#f1f5f9', padding: '0.5rem', borderRadius: '0.375rem', textAlign: 'center' }}>
-                    <div style={{ fontSize: '1.1rem', fontWeight: 800, color: '#475569' }}>{detailData.requestSummary.cancelled}</div>
-                    <div style={{ fontSize: '0.7rem', color: '#64748b' }}>Cancelled</div>
+                  <div style={{ background: '#f2f5ef', padding: '0.5rem', borderRadius: '0.375rem', textAlign: 'center' }}>
+                    <div style={{ fontSize: '1.1rem', fontWeight: 800, color: '#535f56' }}>{detailData.requestSummary.cancelled}</div>
+                    <div style={{ fontSize: '0.7rem', color: '#657166' }}>Cancelled</div>
                   </div>
                 </div>
 
                 {detailData.recentRequests?.length > 0 && (
-                  <div style={{ maxHeight: '160px', overflowY: 'auto', border: '1px solid #e2e8f0', borderRadius: '0.375rem', marginBottom: '1.25rem' }}>
+                  <div style={{ maxHeight: '160px', overflowY: 'auto', border: '1px solid #e2e6da', borderRadius: '0.375rem', marginBottom: '1.25rem' }}>
                     <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.75rem' }}>
-                      <thead style={{ background: '#f8fafc', color: '#64748b' }}>
+                      <thead style={{ background: '#f8f4ee', color: '#657166' }}>
                         <tr>
                           <th style={{ padding: '0.4rem 0.6rem', textAlign: 'left' }}>Type</th>
                           <th style={{ padding: '0.4rem 0.6rem', textAlign: 'left' }}>Status</th>
@@ -540,10 +540,10 @@ export const AdminUsersPage: React.FC = () => {
                       </thead>
                       <tbody>
                         {detailData.recentRequests.map((r: any) => (
-                          <tr key={r.id} style={{ borderTop: '1px solid #f1f5f9' }}>
+                          <tr key={r.id} style={{ borderTop: '1px solid #f2f5ef' }}>
                             <td style={{ padding: '0.4rem 0.6rem', fontWeight: 600 }}>{r.requestType}</td>
                             <td style={{ padding: '0.4rem 0.6rem' }}>{r.status}</td>
-                            <td style={{ padding: '0.4rem 0.6rem', color: '#64748b' }}>{new Date(r.createdAt).toLocaleDateString()}</td>
+                            <td style={{ padding: '0.4rem 0.6rem', color: '#657166' }}>{new Date(r.createdAt).toLocaleDateString()}</td>
                           </tr>
                         ))}
                       </tbody>
@@ -554,7 +554,7 @@ export const AdminUsersPage: React.FC = () => {
             ) : null}
 
             {/* Admin Actions */}
-            <div style={{ display: 'flex', gap: '0.5rem', borderTop: '1px solid #e2e8f0', paddingTop: '1rem', flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', gap: '0.5rem', borderTop: '1px solid #e2e6da', paddingTop: '1rem', flexWrap: 'wrap' }}>
               <button
                 onClick={() => setIsEditing((prev) => !prev)}
                 style={{
@@ -563,9 +563,9 @@ export const AdminUsersPage: React.FC = () => {
                   gap: '0.3rem',
                   padding: '0.5rem 0.85rem',
                   borderRadius: '0.375rem',
-                  border: '1px solid #cbd5e1',
+                  border: '1px solid #cfd6c4',
                   background: '#ffffff',
-                  color: '#0f172a',
+                  color: '#2c3530',
                   fontWeight: 600,
                   fontSize: '0.82rem',
                   cursor: 'pointer',
@@ -582,9 +582,9 @@ export const AdminUsersPage: React.FC = () => {
                   gap: '0.3rem',
                   padding: '0.5rem 0.85rem',
                   borderRadius: '0.375rem',
-                  border: '1px solid #fde68a',
-                  background: '#fffbeb',
-                  color: '#92400e',
+                  border: '1px solid #f2d3a8',
+                  background: '#fdf3e6',
+                  color: '#7c5a25',
                   fontWeight: 600,
                   fontSize: '0.82rem',
                   cursor: 'pointer',
@@ -600,9 +600,9 @@ export const AdminUsersPage: React.FC = () => {
                     style={{
                       padding: '0.5rem 0.85rem',
                       borderRadius: '0.375rem',
-                      border: '1px solid #cbd5e1',
-                      background: (selectedUser.status || 'ACTIVE') === 'ACTIVE' ? '#fef2f2' : '#f0fdf4',
-                      color: (selectedUser.status || 'ACTIVE') === 'ACTIVE' ? '#dc2626' : '#166534',
+                      border: '1px solid #cfd6c4',
+                      background: (selectedUser.status || 'ACTIVE') === 'ACTIVE' ? '#fbeae3' : '#e5f0e6',
+                      color: (selectedUser.status || 'ACTIVE') === 'ACTIVE' ? '#b8503a' : '#3e6648',
                       fontWeight: 600,
                       fontSize: '0.82rem',
                       cursor: 'pointer',
@@ -616,9 +616,9 @@ export const AdminUsersPage: React.FC = () => {
                     style={{
                       padding: '0.5rem 0.85rem',
                       borderRadius: '0.375rem',
-                      border: '1px solid #fecaca',
-                      background: '#fee2e2',
-                      color: '#991b1b',
+                      border: '1px solid #f3c3b2',
+                      background: '#f8dcd1',
+                      color: '#8c3a27',
                       fontWeight: 600,
                       fontSize: '0.82rem',
                       cursor: 'pointer',
@@ -635,9 +635,9 @@ export const AdminUsersPage: React.FC = () => {
                   marginLeft: 'auto',
                   padding: '0.5rem 0.85rem',
                   borderRadius: '0.375rem',
-                  border: '1px solid #cbd5e1',
-                  background: '#f8fafc',
-                  color: '#475569',
+                  border: '1px solid #cfd6c4',
+                  background: '#f8f4ee',
+                  color: '#535f56',
                   fontWeight: 600,
                   fontSize: '0.82rem',
                   cursor: 'pointer',
