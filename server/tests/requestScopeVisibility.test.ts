@@ -171,6 +171,21 @@ describe('Local and Nationwide Request Scope Visibility & Authorization', () => 
     expect(nationRes.body.data.requestScope).toBe('NATIONWIDE');
     const nationId = nationRes.body.data.id;
 
+    // Seed O+ blood stock at Delhi hospital so it can approve requests
+    const stockRes = await request(app)
+      .post('/api/blood-inventory')
+      .set('Authorization', `Bearer ${delHospitalToken}`)
+      .send({
+        facilityId: delFacilityId,
+        bloodGroup: 'O+',
+        componentId,
+        batchNumber: 'DEL-OPOS-001',
+        totalUnits: 5,
+        collectionDate: '2026-01-01',
+        expiryDate: '2099-12-31',
+      });
+    expect(stockRes.status).toBe(201);
+
     // Scenario 1 & 3: Bengaluru hospital sees BOTH Bengaluru LOCAL and NATIONWIDE
     const blrList = await request(app)
       .get('/api/requests?scope=facility')
@@ -180,44 +195,46 @@ describe('Local and Nationwide Request Scope Visibility & Authorization', () => 
     expect(blrIds).toContain(localId);
     expect(blrIds).toContain(nationId);
 
-    // Scenario 2 & 3: Delhi hospital sees NATIONWIDE, does NOT see Bengaluru LOCAL
+    // Scenario 2 & 3: Global Hospital Visibility — Delhi hospital sees both LOCAL and NATIONWIDE requests
     const delList = await request(app)
       .get('/api/requests?scope=facility')
       .set('Authorization', `Bearer ${delHospitalToken}`);
     expect(delList.status).toBe(200);
     const delIds = delList.body.data.map((r: any) => r.id);
-    expect(delIds).not.toContain(localId);
+    expect(delIds).toContain(localId);
     expect(delIds).toContain(nationId);
 
-    // Scenario 4 & 5: Mumbai hospital sees NATIONWIDE, does NOT see Bengaluru LOCAL
+    // Scenario 4 & 5: Global Hospital Visibility — Mumbai hospital sees both LOCAL and NATIONWIDE requests
     const mumList = await request(app)
       .get('/api/requests?scope=facility')
       .set('Authorization', `Bearer ${mumHospitalToken}`);
     expect(mumList.status).toBe(200);
     const mumIds = mumList.body.data.map((r: any) => r.id);
-    expect(mumIds).not.toContain(localId);
+    expect(mumIds).toContain(localId);
     expect(mumIds).toContain(nationId);
 
-    // Scenario 6: Delhi hospital cannot access Bengaluru LOCAL request directly by ID (403)
+    // Scenario 6: Delhi hospital can inspect any request globally (200)
     const delDirect = await request(app)
       .get(`/api/requests/${localId}`)
       .set('Authorization', `Bearer ${delHospitalToken}`);
-    expect(delDirect.status).toBe(403);
+    expect(delDirect.status).toBe(200);
+    expect(delDirect.body.data.requestScope).toBe('LOCAL');
 
-    // Delhi hospital cannot approve Bengaluru LOCAL request (403)
-    const delApproveLocal = await request(app)
+    // Bengaluru hospital has no stock, so it cannot approve (409)
+    const blrApproveNoStock = await request(app)
       .patch(`/api/requests/${localId}/approve`)
-      .set('Authorization', `Bearer ${delHospitalToken}`)
+      .set('Authorization', `Bearer ${blrHospitalToken}`)
       .send({});
-    expect(delApproveLocal.status).toBe(403);
+    expect(blrApproveNoStock.status).toBe(409);
 
-    // Delhi hospital CAN access and approve NATIONWIDE request
+    // Delhi hospital HAS stock and CAN approve & reserve NATIONWIDE request
     const delApproveNation = await request(app)
       .patch(`/api/requests/${nationId}/approve`)
       .set('Authorization', `Bearer ${delHospitalToken}`)
       .send({ notes: 'Approved by Delhi hospital' });
     expect(delApproveNation.status).toBe(200);
     expect(delApproveNation.body.data.status).toBe('APPROVED');
+    expect(delApproveNation.body.data.facilityId).toBe(delFacilityId);
 
     // Scenario 7: Admin sees ALL requests from every city
     const adminList = await request(app)

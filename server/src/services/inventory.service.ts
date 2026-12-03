@@ -61,10 +61,10 @@ const prismaToBloodGroup: Record<string, BloodGroup> = {
 export class InventoryService {
   // In-memory repositories for resilient, fast, deterministic testing & mock execution
   private static bloodComponentsStore: Map<string, BloodComponent> = new Map();
-  private static bloodInventoryStore: Map<string, BloodInventoryBatch> = new Map();
+  public static bloodInventoryStore: Map<string, BloodInventoryBatch> = new Map();
   private static medicinesStore: Map<string, Medicine> = new Map();
-  private static medicineInventoryStore: Map<string, MedicineInventoryBatch> = new Map();
-  private static reservationsStore: Map<string, ReservationRecord> = new Map();
+  public static medicineInventoryStore: Map<string, MedicineInventoryBatch> = new Map();
+  public static reservationsStore: Map<string, ReservationRecord> = new Map();
   private static auditLogsStore: Array<{
     id: string;
     entityType: string;
@@ -1337,7 +1337,7 @@ export class InventoryService {
           expiryDate: Date;
           status: string;
           batchNumber: string;
-        }>>`SELECT id, total_units as "totalUnits", reserved_units as "reservedUnits", expiry_date as "expiryDate", status, batch_number as "batchNumber" FROM blood_inventory WHERE id = ${batchId}::uuid FOR UPDATE`;
+        }>>`SELECT id, total_units as "totalUnits", reserved_units as "reservedUnits", expiry_date as "expiryDate", status, batch_number as "batchNumber" FROM blood_inventory WHERE id = ${batchId} FOR UPDATE`;
         const batch = rows[0];
         if (!batch) {
           throw new NotFoundError(`Blood batch '${batchId}' was not found`);
@@ -1449,7 +1449,7 @@ export class InventoryService {
     if (InventoryService.isPostgres()) {
       const prisma = getPrismaClient();
       await prisma.$transaction(async (tx) => {
-        const rows = await tx.$queryRaw<Array<{ id: string; reservedUnits: number }>>`SELECT id, reserved_units as "reservedUnits" FROM blood_inventory WHERE id = ${batchId}::uuid FOR UPDATE`;
+        const rows = await tx.$queryRaw<Array<{ id: string; reservedUnits: number }>>`SELECT id, reserved_units as "reservedUnits" FROM blood_inventory WHERE id = ${batchId} FOR UPDATE`;
         const batch = rows[0];
         if (!batch) throw new NotFoundError(`Blood batch '${batchId}' was not found`);
 
@@ -1520,7 +1520,7 @@ export class InventoryService {
           expiryDate: Date;
           status: string;
           batchNumber: string;
-        }>>`SELECT id, total_units as "totalUnits", reserved_units as "reservedUnits", expiry_date as "expiryDate", status, batch_number as "batchNumber" FROM medicine_inventory WHERE id = ${batchId}::uuid FOR UPDATE`;
+        }>>`SELECT id, total_units as "totalUnits", reserved_units as "reservedUnits", expiry_date as "expiryDate", status, batch_number as "batchNumber" FROM medicine_inventory WHERE id = ${batchId} FOR UPDATE`;
         const batch = rows[0];
         if (!batch) {
           throw new NotFoundError(`Medicine batch '${batchId}' was not found`);
@@ -1632,7 +1632,7 @@ export class InventoryService {
     if (InventoryService.isPostgres()) {
       const prisma = getPrismaClient();
       await prisma.$transaction(async (tx) => {
-        const rows = await tx.$queryRaw<Array<{ id: string; reservedUnits: number }>>`SELECT id, reserved_units as "reservedUnits" FROM medicine_inventory WHERE id = ${batchId}::uuid FOR UPDATE`;
+        const rows = await tx.$queryRaw<Array<{ id: string; reservedUnits: number }>>`SELECT id, reserved_units as "reservedUnits" FROM medicine_inventory WHERE id = ${batchId} FOR UPDATE`;
         const batch = rows[0];
         if (!batch) throw new NotFoundError(`Medicine batch '${batchId}' was not found`);
 

@@ -71,6 +71,7 @@ export const listRequestsQuerySchema = z.object({
   status: requestStatusEnum.optional(),
   requestType: requestTypeEnum.optional(),
   urgency: urgencyEnum.optional(),
+  search: z.string().trim().max(120).optional(),
   facilityId: z.string().guid('Invalid facility ID format').optional(),
   scope: z.enum(['mine', 'facility', 'all']).optional(),
   sortBy: z.enum(['createdAt', 'urgency', 'status']).optional().default('createdAt'),

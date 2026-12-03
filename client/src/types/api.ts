@@ -283,6 +283,14 @@ export interface RequestTransaction {
   createdAt: string;
 }
 
+export interface HospitalRequestEligibility {
+  acceptedByThisHospital: boolean;
+  acceptedByOtherHospital: boolean;
+  canApprove: boolean;
+  availableUnitsAtHospital: number;
+  ineligibleReason: string | null;
+}
+
 export interface RequestRecord {
   id: string;
   requestNumber: string;
@@ -303,5 +311,6 @@ export interface RequestRecord {
   items: RequestItem[];
   statusHistory?: RequestStatusHistory[];
   transactions?: RequestTransaction[];
+  hospitalEligibility?: HospitalRequestEligibility;
 }
 

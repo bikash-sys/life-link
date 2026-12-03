@@ -309,6 +309,8 @@ export const apiClient = {
     scope?: 'mine' | 'facility' | 'all';
     status?: RequestStatus | '';
     requestType?: RequestType | '';
+    urgency?: UrgencyLevel | '';
+    search?: string;
     facilityId?: string;
     page?: number;
   }): Promise<{ data: RequestRecord[]; pagination: { total: number; page: number; totalPages: number } }> {
@@ -316,6 +318,8 @@ export const apiClient = {
     if (params?.scope) qs.set('scope', params.scope);
     if (params?.status) qs.set('status', params.status);
     if (params?.requestType) qs.set('requestType', params.requestType);
+    if (params?.urgency) qs.set('urgency', params.urgency);
+    if (params?.search && params.search.trim()) qs.set('search', params.search.trim());
     if (params?.facilityId) qs.set('facilityId', params.facilityId);
     if (params?.page) qs.set('page', String(params.page));
     return apiFetch(`/requests?${qs.toString()}`);

@@ -58,6 +58,14 @@ export interface RequestTransactionRecord {
   createdAt: Date;
 }
 
+export interface HospitalRequestEligibility {
+  acceptedByThisHospital: boolean;
+  acceptedByOtherHospital: boolean;
+  canApprove: boolean;
+  availableUnitsAtHospital: number;
+  ineligibleReason: string | null;
+}
+
 export interface RequestRecord {
   id: string;
   requestNumber: string;
@@ -80,6 +88,7 @@ export interface RequestRecord {
   items: RequestItemRecord[];
   statusHistory?: RequestStatusHistoryRecord[];
   transactions?: RequestTransactionRecord[];
+  hospitalEligibility?: HospitalRequestEligibility;
 }
 
 export interface RequestFilterOptions {
@@ -88,6 +97,7 @@ export interface RequestFilterOptions {
   status?: RequestStatus;
   requestType?: RequestType;
   urgency?: UrgencyLevel;
+  search?: string;
   scope?: 'mine' | 'facility' | 'all';
   sortBy?: 'createdAt' | 'urgency' | 'status';
   sortOrder?: 'asc' | 'desc';

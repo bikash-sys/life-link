@@ -119,8 +119,28 @@ export class RequestService {
     if (actor.role !== 'FACILITY_STAFF' && actor.role !== 'HOSPITAL') {
       throw new ForbiddenError('Only facility staff or administrators can perform this action');
     }
-    if (actor.role === 'HOSPITAL' && actor.approvalStatus && actor.approvalStatus !== 'APPROVED') {
-      throw new ForbiddenError('Hospital account must be approved to manage facility requests');
+    if (actor.role === 'HOSPITAL') {
+      if (actor.approvalStatus && actor.approvalStatus !== 'APPROVED') {
+        throw new ForbiddenError('Hospital account must be approved to manage facility requests');
+      }
+      if (!actor.facilityId) {
+        throw new ForbiddenError('Hospital account is not linked to a facility');
+      }
+      if (request) {
+        if (request.status === 'PENDING') {
+          return;
+        }
+        if (request.facilityId !== actor.facilityId) {
+          throw new ForbiddenError(
+            'This request was accepted by another hospital. Only the accepting hospital can fulfil or update it.'
+          );
+        }
+        return;
+      }
+      if (facilityId !== actor.facilityId) {
+        throw new ForbiddenError('You are not authorized to manage requests for this facility');
+      }
+      return;
     }
 
     if (request && request.requestScope === 'NATIONWIDE') {
@@ -146,22 +166,19 @@ export class RequestService {
   private async verifyReadAccess(request: RequestRecord, actor: AuthUser): Promise<void> {
     if (actor.role === 'ADMIN') return;
     if (request.requesterId === actor.id) return;
-    if (actor.role === 'FACILITY_STAFF' || actor.role === 'HOSPITAL') {
-      if (actor.role === 'HOSPITAL' && actor.approvalStatus && actor.approvalStatus !== 'APPROVED') {
+    if (actor.role === 'HOSPITAL') {
+      if (actor.approvalStatus && actor.approvalStatus !== 'APPROVED') {
         throw new ForbiddenError('Hospital account must be approved to access facility requests');
       }
+      return;
+    }
+    if (actor.role === 'FACILITY_STAFF') {
       if (request.requestScope === 'NATIONWIDE') {
         return;
       }
       // LOCAL scope: enforce city match
       const actorCity = await this.getActorFacilityCity(actor);
       const reqCity = normalizeCity(request.requesterCity) || normalizeCity(request.facilityCity);
-      if (actor.role === 'HOSPITAL') {
-        if (actorCity && reqCity && actorCity === reqCity) {
-          return;
-        }
-        throw new ForbiddenError('You do not have permission to access a LOCAL request from another city');
-      }
       if (actor.facilityId === request.facilityId) {
         if (!actorCity || !reqCity || actorCity === reqCity) return;
       }
@@ -485,14 +502,7 @@ export class RequestService {
       if (effectiveRequesterId) {
         where.requesterId = effectiveRequesterId;
       } else if (actor.role === 'HOSPITAL') {
-        // Hospitals see ALL NATIONWIDE requests + LOCAL requests in their own normalized city
-        where.OR = [
-          { requestScope: 'NATIONWIDE' },
-          ...(actorFacilityCity
-            ? [{ requestScope: 'LOCAL', normalizedCity: actorFacilityCity }]
-            : []),
-          { requesterId: actor.id },
-        ];
+        // Global request visibility: approved hospitals see all user requests across LifeLink
       } else if (actor.role === 'FACILITY_STAFF') {
         where.OR = [
           { requestScope: 'NATIONWIDE' },
@@ -514,6 +524,20 @@ export class RequestService {
       if (filters.status) where.status = filters.status;
       if (filters.requestType) where.requestType = filters.requestType;
       if (filters.urgency) where.urgency = filters.urgency;
+      if (filters.search && filters.search.trim()) {
+        const q = filters.search.trim();
+        where.AND = [
+          {
+            OR: [
+              { requestNumber: { contains: q, mode: 'insensitive' } },
+              { requesterCity: { contains: q, mode: 'insensitive' } },
+              { facility: { name: { contains: q, mode: 'insensitive' } } },
+              { items: { some: { bloodComponent: { name: { contains: q, mode: 'insensitive' } } } } },
+              { items: { some: { medicine: { name: { contains: q, mode: 'insensitive' } } } } },
+            ],
+          },
+        ];
+      }
 
       const orderBy =
         sortBy === 'urgency'
@@ -542,8 +566,12 @@ export class RequestService {
         prisma.request.count({ where }),
       ]);
 
+      const mapped = rows.map((r) => this.mapPrismaRequest(r));
+      const enriched =
+        actor.role === 'HOSPITAL' ? await this.enrichHospitalEligibility(mapped, actor) : mapped;
+
       return {
-        data: rows.map((r) => this.mapPrismaRequest(r)),
+        data: enriched,
         pagination: {
           total,
           page,
@@ -561,12 +589,7 @@ export class RequestService {
       if (effectiveRequesterId) {
         items = items.filter((r) => r.requesterId === effectiveRequesterId);
       } else if (actor.role === 'HOSPITAL') {
-        items = items.filter((r) => {
-          if (r.requesterId === actor.id) return true;
-          if (r.requestScope === 'NATIONWIDE') return true;
-          const reqNormCity = normalizeCity(r.requesterCity) || normalizeCity(r.facilityCity);
-          return Boolean(actorFacilityCity && reqNormCity && reqNormCity === actorFacilityCity);
-        });
+        // Global request visibility: approved hospitals see all user requests across LifeLink
       } else {
         items = items.filter((r) => {
           if (r.requesterId === actor.id) return true;
@@ -585,6 +608,21 @@ export class RequestService {
     if (filters.status) items = items.filter((r) => r.status === filters.status);
     if (filters.requestType) items = items.filter((r) => r.requestType === filters.requestType);
     if (filters.urgency) items = items.filter((r) => r.urgency === filters.urgency);
+    if (filters.search && filters.search.trim()) {
+      const q = filters.search.trim().toLowerCase();
+      items = items.filter((r) => {
+        const it = r.items?.[0];
+        return (
+          r.requestNumber.toLowerCase().includes(q) ||
+          r.id.toLowerCase().includes(q) ||
+          (r.requesterCity && r.requesterCity.toLowerCase().includes(q)) ||
+          (r.facilityName && r.facilityName.toLowerCase().includes(q)) ||
+          (it?.bloodGroup && it.bloodGroup.toLowerCase().includes(q)) ||
+          (it?.bloodComponentCode && it.bloodComponentCode.toLowerCase().includes(q)) ||
+          (it?.medicineName && it.medicineName.toLowerCase().includes(q))
+        );
+      });
+    }
 
     items.sort((a, b) => {
       let cmp = 0;
@@ -601,9 +639,11 @@ export class RequestService {
     const total = items.length;
     const start = (page - 1) * limit;
     const paged = items.slice(start, start + limit);
+    const enriched =
+      actor.role === 'HOSPITAL' ? await this.enrichHospitalEligibility(paged, actor) : paged;
 
     return {
-      data: paged,
+      data: enriched,
       pagination: {
         total,
         page,
@@ -611,6 +651,116 @@ export class RequestService {
         totalPages: Math.max(1, Math.ceil(total / limit)),
       },
     };
+  }
+
+  private async enrichHospitalEligibility(
+    records: RequestRecord[],
+    actor: AuthUser
+  ): Promise<RequestRecord[]> {
+    const maskForHospital = (r: RequestRecord): RequestRecord => ({
+      ...r,
+      requesterEmail: undefined,
+    });
+
+    if (!actor.facilityId || records.length === 0) {
+      return records.map((r) => ({
+        ...maskForHospital(r),
+        hospitalEligibility: {
+          acceptedByThisHospital: false,
+          acceptedByOtherHospital: false,
+          canApprove: false,
+          availableUnitsAtHospital: 0,
+          ineligibleReason: !actor.facilityId ? 'Hospital account is not linked to a facility' : null,
+        },
+      }));
+    }
+
+    const [bloodRes, medRes] = await Promise.all([
+      this.inventoryService.listBloodInventory({
+        facilityId: actor.facilityId,
+        availableOnly: true,
+        excludeExpired: true,
+        limit: 500,
+      }),
+      this.inventoryService.listMedicineInventory({
+        facilityId: actor.facilityId,
+        availableOnly: true,
+        excludeExpired: true,
+        limit: 500,
+      }),
+    ]);
+
+    const bloodBatches = bloodRes.data;
+    const medBatches = medRes.data;
+
+    return records.map((r) => {
+      const item = r.items?.[0];
+      const needed = Math.max(1, (item?.quantityRequested || 1) - (item?.quantityFulfilled || 0));
+      const isAcceptedStatus = ['APPROVED', 'RESERVED', 'PARTIALLY_FULFILLED', 'FULFILLED'].includes(r.status);
+      const acceptedByThisHospital = isAcceptedStatus && r.facilityId === actor.facilityId;
+      const acceptedByOtherHospital = isAcceptedStatus && r.facilityId !== actor.facilityId;
+
+      let availableUnitsAtHospital = 0;
+      let ineligibleReason: string | null = null;
+      let canApprove = false;
+
+      if (r.status !== 'PENDING') {
+        ineligibleReason = acceptedByOtherHospital
+          ? 'Already accepted by another hospital'
+          : acceptedByThisHospital
+            ? null
+            : `Request is ${r.status.toLowerCase()}`;
+      } else if (r.requesterId === actor.id) {
+        ineligibleReason = 'Cannot approve your own request';
+      } else if (!item) {
+        ineligibleReason = 'Request has no line items';
+      } else if (r.requestType === 'BLOOD') {
+        availableUnitsAtHospital = bloodBatches
+          .filter((b) => {
+            if (b.status !== 'AVAILABLE' || RequestService.isDateExpired(b.expiryDate)) return false;
+            if (item.bloodComponentId && b.componentId !== item.bloodComponentId) return false;
+            if (!item.bloodGroup) return false;
+            return BloodCompatibilityService.isCompatible(
+              item.bloodGroup,
+              b.bloodGroup,
+              item.bloodComponentCode
+            ).compatible;
+          })
+          .reduce((sum, b) => sum + b.availableUnits, 0);
+
+        if (availableUnitsAtHospital >= needed) {
+          canApprove = true;
+        } else {
+          ineligibleReason = `Insufficient compatible blood stock (need ${needed}, have ${availableUnitsAtHospital})`;
+        }
+      } else {
+        availableUnitsAtHospital = medBatches
+          .filter(
+            (b) =>
+              b.status === 'AVAILABLE' &&
+              !RequestService.isDateExpired(b.expiryDate) &&
+              b.medicineId === item.medicineId
+          )
+          .reduce((sum, b) => sum + b.availableUnits, 0);
+
+        if (availableUnitsAtHospital >= needed) {
+          canApprove = true;
+        } else {
+          ineligibleReason = `Insufficient valid stock (need ${needed}, have ${availableUnitsAtHospital})`;
+        }
+      }
+
+      return {
+        ...maskForHospital(r),
+        hospitalEligibility: {
+          acceptedByThisHospital,
+          acceptedByOtherHospital,
+          canApprove,
+          availableUnitsAtHospital,
+          ineligibleReason,
+        },
+      };
+    });
   }
 
   public async listFacilityRequests(
@@ -703,6 +853,13 @@ export class RequestService {
     actor: AuthUser
   ): Promise<RequestRecord> {
     const existing = await this.getRequestById(id, actor);
+
+    if (actor.role === 'HOSPITAL' && existing.status !== 'PENDING') {
+      throw new ConflictError(
+        `Cannot approve request in '${existing.status}' status. It has already been processed or accepted by another hospital.`
+      );
+    }
+
     await this.verifyFacilityStaffAccess(existing.facilityId, actor, existing);
 
     if (existing.requesterId === actor.id) {
@@ -710,12 +867,330 @@ export class RequestService {
     }
 
     if (existing.status !== 'PENDING') {
-      throw new BadRequestError(
-        `Cannot approve request in '${existing.status}' status. Only PENDING requests can be approved.`
-      );
+      const msg = `Cannot approve request in '${existing.status}' status. Only PENDING requests can be approved.`;
+      if (actor.role === 'HOSPITAL') {
+        throw new ConflictError(msg);
+      }
+      throw new BadRequestError(msg);
+    }
+
+    if (actor.role === 'HOSPITAL') {
+      return this.approveAndReserveByHospital(existing, notes, actor);
     }
 
     return this.transitionStatus(existing, 'APPROVED', notes || 'Request approved by facility', 'APPROVE_REQUEST', actor);
+  }
+
+  private async approveAndReserveByHospital(
+    existing: RequestRecord,
+    notes: string | undefined,
+    actor: AuthUser
+  ): Promise<RequestRecord> {
+    if (!actor.facilityId) {
+      throw new ForbiddenError('Hospital account is not linked to a facility');
+    }
+    const hospitalFacilityId = actor.facilityId;
+    const item = existing.items[0];
+    if (!item) {
+      throw new BadRequestError('Request has no line items to approve');
+    }
+    const needed = Math.max(1, item.quantityRequested - item.quantityFulfilled);
+    const holdUntil = new Date(Date.now() + 24 * 60 * 60 * 1000);
+
+    if (RequestService.isPostgres()) {
+      const prisma = getPrismaClient();
+      const updated = await prisma.$transaction(
+        async (tx) => {
+          const reqRows = await tx.$queryRaw<Array<{ status: string; facilityId: string }>>`
+            SELECT status, facility_id as "facilityId" FROM requests WHERE id = ${existing.id} FOR UPDATE
+          `;
+          const locked = reqRows[0];
+          if (!locked) {
+            throw new NotFoundError(`Request '${existing.id}' was not found`);
+          }
+          if (locked.status !== 'PENDING') {
+            throw new ConflictError(
+              `Request has already been accepted or processed (current status: '${locked.status}')`
+            );
+          }
+
+          if (existing.requestType === 'BLOOD') {
+            const rawBatches = await tx.$queryRaw<Array<{
+              id: string;
+              bloodGroup: string;
+              totalUnits: number;
+              reservedUnits: number;
+              expiryDate: Date;
+              status: string;
+            }>>`
+              SELECT id, blood_group as "bloodGroup", total_units as "totalUnits",
+                     reserved_units as "reservedUnits", expiry_date as "expiryDate", status
+              FROM blood_inventory
+              WHERE facility_id = ${hospitalFacilityId}
+                AND component_id = ${item.bloodComponentId}
+                AND status = 'AVAILABLE'
+              FOR UPDATE
+            `;
+
+            const eligible = rawBatches
+              .map((b) => {
+                const bg = prismaToBloodGroup[b.bloodGroup] || (b.bloodGroup as BloodGroup);
+                const compat = BloodCompatibilityService.isCompatible(
+                  item.bloodGroup!,
+                  bg,
+                  item.bloodComponentCode
+                );
+                const expStr = b.expiryDate.toISOString().slice(0, 10);
+                return {
+                  ...b,
+                  available: b.totalUnits - b.reservedUnits,
+                  isExactMatch: compat.isExactMatch,
+                  compatible: compat.compatible,
+                  expired: RequestService.isDateExpired(expStr),
+                };
+              })
+              .filter((b) => b.compatible && !b.expired && b.available > 0)
+              .sort((a, b) => {
+                if (a.isExactMatch !== b.isExactMatch) return a.isExactMatch ? -1 : 1;
+                return a.expiryDate.getTime() - b.expiryDate.getTime();
+              });
+
+            const totalAvailable = eligible.reduce((s, b) => s + b.available, 0);
+            if (totalAvailable < needed) {
+              throw new ConflictError(
+                `Insufficient available compatible blood stock at your hospital. Required: ${needed}, Available: ${totalAvailable}`
+              );
+            }
+
+            let remaining = needed;
+            for (const batch of eligible) {
+              if (remaining <= 0) break;
+              const take = Math.min(batch.available, remaining);
+              await tx.bloodInventory.update({
+                where: { id: batch.id },
+                data: { reservedUnits: { increment: take }, updatedAt: new Date() },
+              });
+              await tx.inventoryReservation.create({
+                data: {
+                  requestItemId: item.id,
+                  bloodInventoryId: batch.id,
+                  reservedQuantity: take,
+                  status: 'ACTIVE',
+                  expiresAt: holdUntil,
+                },
+              });
+              remaining -= take;
+            }
+          } else {
+            const rawBatches = await tx.$queryRaw<Array<{
+              id: string;
+              totalUnits: number;
+              reservedUnits: number;
+              expiryDate: Date;
+              status: string;
+            }>>`
+              SELECT id, total_units as "totalUnits", reserved_units as "reservedUnits",
+                     expiry_date as "expiryDate", status
+              FROM medicine_inventory
+              WHERE facility_id = ${hospitalFacilityId}
+                AND medicine_id = ${item.medicineId}
+                AND status = 'AVAILABLE'
+              FOR UPDATE
+            `;
+
+            const eligible = rawBatches
+              .map((b) => ({
+                ...b,
+                available: b.totalUnits - b.reservedUnits,
+                expired: RequestService.isDateExpired(b.expiryDate.toISOString().slice(0, 10)),
+              }))
+              .filter((b) => !b.expired && b.available > 0)
+              .sort((a, b) => a.expiryDate.getTime() - b.expiryDate.getTime());
+
+            const totalAvailable = eligible.reduce((s, b) => s + b.available, 0);
+            if (totalAvailable < needed) {
+              throw new ConflictError(
+                `Insufficient available medicine stock at your hospital. Required: ${needed}, Available: ${totalAvailable}`
+              );
+            }
+
+            let remaining = needed;
+            for (const batch of eligible) {
+              if (remaining <= 0) break;
+              const take = Math.min(batch.available, remaining);
+              await tx.medicineInventory.update({
+                where: { id: batch.id },
+                data: { reservedUnits: { increment: take }, updatedAt: new Date() },
+              });
+              await tx.inventoryReservation.create({
+                data: {
+                  requestItemId: item.id,
+                  medicineInventoryId: batch.id,
+                  reservedQuantity: take,
+                  status: 'ACTIVE',
+                  expiresAt: holdUntil,
+                },
+              });
+              remaining -= take;
+            }
+          }
+
+          await tx.requestItem.update({
+            where: { id: item.id },
+            data: { quantityReserved: { increment: needed } },
+          });
+
+          const req = await tx.request.update({
+            where: { id: existing.id },
+            data: {
+              facilityId: hospitalFacilityId,
+              status: 'APPROVED',
+              updatedAt: new Date(),
+              statusHistory: {
+                create: {
+                  fromStatus: 'PENDING',
+                  toStatus: 'APPROVED',
+                  changedByUserId: actor.id,
+                  notes: notes || `Accepted & ${needed} unit(s) reserved by ${actor.hospitalName || 'hospital'}`,
+                },
+              },
+            },
+            include: {
+              facility: { select: { name: true, city: true } },
+              requester: { select: { fullName: true, email: true } },
+              items: { include: { bloodComponent: true, medicine: true } },
+              statusHistory: { orderBy: { createdAt: 'asc' } },
+            },
+          });
+
+          await tx.auditLog.create({
+            data: {
+              entityType: 'REQUEST',
+              entityId: existing.id,
+              actorId: actor.id,
+              action: 'APPROVE_AND_RESERVE_REQUEST',
+              details: {
+                fromStatus: 'PENDING',
+                toStatus: 'APPROVED',
+                acceptingFacilityId: hospitalFacilityId,
+                quantityReserved: needed,
+                notes: notes || null,
+              },
+            },
+          });
+
+          return req;
+        },
+        { maxWait: 10000, timeout: 15000 }
+      );
+
+      return this.mapPrismaRequest(updated);
+    }
+
+    // In-memory atomic execution
+    const storeRecord = RequestService.requestsStore.get(existing.id);
+    if (!storeRecord) {
+      throw new NotFoundError(`Request '${existing.id}' was not found`);
+    }
+    if (storeRecord.status !== 'PENDING') {
+      throw new ConflictError(
+        `Request has already been accepted or processed (current status: '${storeRecord.status}')`
+      );
+    }
+
+    const hospitalFacility = await this.facilityService.getFacilityById(hospitalFacilityId);
+
+    if (storeRecord.requestType === 'BLOOD') {
+      const eligible = Array.from(InventoryService.bloodInventoryStore.values())
+        .filter((b) => {
+          if (b.facilityId !== hospitalFacilityId) return false;
+          if (item.bloodComponentId && b.componentId !== item.bloodComponentId) return false;
+          if (b.status !== 'AVAILABLE') return false;
+          if (RequestService.isDateExpired(b.expiryDate)) return false;
+          if (b.totalUnits - b.reservedUnits <= 0) return false;
+          return BloodCompatibilityService.isCompatible(
+            item.bloodGroup!,
+            b.bloodGroup,
+            item.bloodComponentCode
+          ).compatible;
+        })
+        .sort((a, b) => {
+          const aExact = BloodCompatibilityService.isCompatible(item.bloodGroup!, a.bloodGroup, item.bloodComponentCode).isExactMatch;
+          const bExact = BloodCompatibilityService.isCompatible(item.bloodGroup!, b.bloodGroup, item.bloodComponentCode).isExactMatch;
+          if (aExact !== bExact) return aExact ? -1 : 1;
+          return a.expiryDate.localeCompare(b.expiryDate);
+        });
+
+      const totalAvailable = eligible.reduce((s, b) => s + (b.totalUnits - b.reservedUnits), 0);
+      if (totalAvailable < needed) {
+        throw new ConflictError(
+          `Insufficient available compatible blood stock at your hospital. Required: ${needed}, Available: ${totalAvailable}`
+        );
+      }
+
+      let remaining = needed;
+      for (const batch of eligible) {
+        if (remaining <= 0) break;
+        const avail = batch.totalUnits - batch.reservedUnits;
+        const take = Math.min(avail, remaining);
+        await this.inventoryService.reserveBloodStock(batch.id, take, item.id, 1440, actor);
+        remaining -= take;
+      }
+    } else {
+      const eligible = Array.from(InventoryService.medicineInventoryStore.values())
+        .filter((b) => {
+          if (b.facilityId !== hospitalFacilityId) return false;
+          if (b.medicineId !== item.medicineId) return false;
+          if (b.status !== 'AVAILABLE') return false;
+          if (RequestService.isDateExpired(b.expiryDate)) return false;
+          return b.totalUnits - b.reservedUnits > 0;
+        })
+        .sort((a, b) => a.expiryDate.localeCompare(b.expiryDate));
+
+      const totalAvailable = eligible.reduce((s, b) => s + (b.totalUnits - b.reservedUnits), 0);
+      if (totalAvailable < needed) {
+        throw new ConflictError(
+          `Insufficient available medicine stock at your hospital. Required: ${needed}, Available: ${totalAvailable}`
+        );
+      }
+
+      let remaining = needed;
+      for (const batch of eligible) {
+        if (remaining <= 0) break;
+        const avail = batch.totalUnits - batch.reservedUnits;
+        const take = Math.min(avail, remaining);
+        await this.inventoryService.reserveMedicineStock(batch.id, take, item.id, 1440, actor);
+        remaining -= take;
+      }
+    }
+
+    const now = new Date();
+    storeRecord.facilityId = hospitalFacilityId;
+    storeRecord.facilityName = hospitalFacility.name;
+    storeRecord.facilityCity = hospitalFacility.city;
+    storeRecord.status = 'APPROVED';
+    storeRecord.updatedAt = now;
+    storeRecord.items[0].quantityReserved = needed;
+    RequestService.requestsStore.set(existing.id, storeRecord);
+
+    const historyEntry: RequestStatusHistoryRecord = {
+      id: randomUUID(),
+      requestId: existing.id,
+      fromStatus: 'PENDING',
+      toStatus: 'APPROVED',
+      changedByUserId: actor.id,
+      notes: notes || `Accepted & ${needed} unit(s) reserved by ${hospitalFacility.name}`,
+      createdAt: now,
+    };
+    const history = RequestService.statusHistoryStore.get(existing.id) || [];
+    history.push(historyEntry);
+    RequestService.statusHistoryStore.set(existing.id, history);
+
+    return {
+      ...storeRecord,
+      statusHistory: [...history],
+      transactions: [...(RequestService.transactionsStore.get(existing.id) || [])],
+    };
   }
 
   public async rejectRequest(
@@ -727,9 +1202,51 @@ export class RequestService {
     await this.verifyFacilityStaffAccess(existing.facilityId, actor, existing);
 
     if (existing.status !== 'PENDING') {
-      throw new BadRequestError(
-        `Cannot reject request in '${existing.status}' status. Only PENDING requests can be rejected.`
-      );
+      const msg = `Cannot reject request in '${existing.status}' status. Only PENDING requests can be rejected.`;
+      if (actor.role === 'HOSPITAL') {
+        throw new ConflictError(msg);
+      }
+      throw new BadRequestError(msg);
+    }
+
+    // Rejection by a single HOSPITAL does NOT globally reject the request; other hospitals can still accept it
+    if (actor.role === 'HOSPITAL') {
+      const declineNote = `Declined by ${actor.hospitalName || 'hospital'}: ${notes || 'Unable to fulfil'}`;
+      if (RequestService.isPostgres()) {
+        const prisma = getPrismaClient();
+        await prisma.requestStatusHistory.create({
+          data: {
+            requestId: existing.id,
+            fromStatus: 'PENDING',
+            toStatus: 'PENDING',
+            changedByUserId: actor.id,
+            notes: declineNote,
+          },
+        });
+        await prisma.auditLog.create({
+          data: {
+            entityType: 'REQUEST',
+            entityId: existing.id,
+            actorId: actor.id,
+            action: 'DECLINE_REQUEST_HOSPITAL',
+            details: { facilityId: actor.facilityId, notes: notes || null },
+          },
+        });
+        return this.getRequestById(existing.id, actor);
+      }
+
+      const history = RequestService.statusHistoryStore.get(existing.id) || [];
+      history.push({
+        id: randomUUID(),
+        requestId: existing.id,
+        fromStatus: 'PENDING',
+        toStatus: 'PENDING',
+        changedByUserId: actor.id,
+        notes: declineNote,
+        createdAt: new Date(),
+      });
+      RequestService.statusHistoryStore.set(existing.id, history);
+      return this.getRequestById(existing.id, actor);
     }
 
     return this.transitionStatus(existing, 'REJECTED', notes || 'Request rejected by facility', 'REJECT_REQUEST', actor);
@@ -742,7 +1259,6 @@ export class RequestService {
   ): Promise<RequestRecord> {
     const existing = await this.getRequestById(id, actor);
 
-    // Requester can cancel their own request; facility staff for that facility or ADMIN can also cancel
     if (existing.requesterId !== actor.id) {
       await this.verifyFacilityStaffAccess(existing.facilityId, actor, existing);
     }
@@ -751,6 +1267,59 @@ export class RequestService {
       throw new BadRequestError(
         `Cannot cancel request in '${existing.status}' status`
       );
+    }
+
+    // Release any ACTIVE inventory reservations before transitioning to CANCELLED
+    if (RequestService.isPostgres()) {
+      const prisma = getPrismaClient();
+      const itemIds = existing.items.map((i) => i.id);
+      if (itemIds.length > 0) {
+        const activeRes = await prisma.inventoryReservation.findMany({
+          where: { requestItemId: { in: itemIds }, status: 'ACTIVE' },
+        });
+        for (const r of activeRes) {
+          if (r.bloodInventoryId) {
+            await this.inventoryService.releaseBloodStock(
+              r.bloodInventoryId,
+              r.reservedQuantity,
+              r.requestItemId,
+              actor
+            );
+          } else if (r.medicineInventoryId) {
+            await this.inventoryService.releaseMedicineStock(
+              r.medicineInventoryId,
+              r.reservedQuantity,
+              r.requestItemId,
+              actor
+            );
+          }
+        }
+      }
+    } else {
+      const itemIds = new Set(existing.items.map((i) => i.id));
+      for (const r of Array.from(InventoryService.reservationsStore.values())) {
+        if (itemIds.has(r.requestItemId) && r.status === 'ACTIVE') {
+          if (r.inventoryType === 'BLOOD') {
+            await this.inventoryService.releaseBloodStock(
+              r.batchId,
+              r.reservedQuantity,
+              r.requestItemId,
+              actor
+            );
+          } else if (r.inventoryType === 'MEDICINE') {
+            await this.inventoryService.releaseMedicineStock(
+              r.batchId,
+              r.reservedQuantity,
+              r.requestItemId,
+              actor
+            );
+          }
+        }
+      }
+      if (existing.items[0]) {
+        const storeRec = RequestService.requestsStore.get(existing.id);
+        if (storeRec?.items[0]) storeRec.items[0].quantityReserved = 0;
+      }
     }
 
     return this.transitionStatus(existing, 'CANCELLED', notes || 'Request cancelled', 'CANCEL_REQUEST', actor);
@@ -767,7 +1336,7 @@ export class RequestService {
       const prisma = getPrismaClient();
       const updated = await prisma.$transaction(async (tx) => {
         const rows = await tx.$queryRaw<Array<{ status: string }>>`
-          SELECT status FROM requests WHERE id = ${existing.id}::uuid FOR UPDATE
+          SELECT status FROM requests WHERE id = ${existing.id} FOR UPDATE
         `;
         const locked = rows[0];
         if (!locked) {
@@ -883,7 +1452,7 @@ export class RequestService {
       const updated = await prisma.$transaction(async (tx) => {
         // Lock request row
         const reqRows = await tx.$queryRaw<Array<{ status: string }>>`
-          SELECT status FROM requests WHERE id = ${id}::uuid FOR UPDATE
+          SELECT status FROM requests WHERE id = ${id} FOR UPDATE
         `;
         const lockedReq = reqRows[0];
         if (!lockedReq) {
@@ -918,7 +1487,7 @@ export class RequestService {
           quantityFulfilled: number;
         }>>`
           SELECT id, quantity_requested as "quantityRequested", quantity_fulfilled as "quantityFulfilled"
-          FROM request_items WHERE id = ${item.id}::uuid FOR UPDATE
+          FROM request_items WHERE id = ${item.id} FOR UPDATE
         `;
         const lockedItem = itemRows[0];
         const currentRemaining = lockedItem.quantityRequested - lockedItem.quantityFulfilled;
@@ -945,7 +1514,7 @@ export class RequestService {
             SELECT id, facility_id as "facilityId", component_id as "componentId", blood_group as "bloodGroup",
                    batch_number as "batchNumber", total_units as "totalUnits", reserved_units as "reservedUnits",
                    expiry_date as "expiryDate", status
-            FROM blood_inventory WHERE id = ${input.batchId}::uuid FOR UPDATE
+            FROM blood_inventory WHERE id = ${input.batchId} FOR UPDATE
           `;
           const batch = batchRows[0];
           if (!batch) {
@@ -975,31 +1544,79 @@ export class RequestService {
           if (batch.status !== 'AVAILABLE') {
             throw new BadRequestError(`Cannot fulfil from blood batch in status '${batch.status}'`);
           }
-          const available = batch.totalUnits - batch.reservedUnits;
+          const activeRes = await tx.inventoryReservation.findMany({
+            where: {
+              requestItemId: item.id,
+              bloodInventoryId: batch.id,
+              status: 'ACTIVE',
+            },
+            orderBy: { createdAt: 'asc' },
+          });
+          const reservedForThisItem = activeRes.reduce((sum, r) => sum + r.reservedQuantity, 0);
+          const available = (batch.totalUnits - batch.reservedUnits) + reservedForThisItem;
           if (available < input.quantity) {
             throw new ConflictError(
               `Insufficient available stock in batch '${batch.batchNumber}'. Available: ${available}, Requested: ${input.quantity}`
             );
           }
 
+          const consumeReserved = Math.min(input.quantity, reservedForThisItem);
           batchNumber = batch.batchNumber;
           await tx.bloodInventory.update({
             where: { id: batch.id },
             data: {
               totalUnits: { decrement: input.quantity },
+              ...(consumeReserved > 0 ? { reservedUnits: { decrement: consumeReserved } } : {}),
               updatedAt: new Date(),
             },
           });
 
-          await tx.inventoryReservation.create({
-            data: {
-              requestItemId: item.id,
-              bloodInventoryId: batch.id,
-              reservedQuantity: input.quantity,
-              status: 'CONFIRMED',
-              releasedAt: new Date(),
-            },
-          });
+          let remToConfirm = consumeReserved;
+          for (const res of activeRes) {
+            if (remToConfirm <= 0) break;
+            if (res.reservedQuantity <= remToConfirm) {
+              await tx.inventoryReservation.update({
+                where: { id: res.id },
+                data: { status: 'CONFIRMED', releasedAt: new Date() },
+              });
+              remToConfirm -= res.reservedQuantity;
+            } else {
+              await tx.inventoryReservation.update({
+                where: { id: res.id },
+                data: { reservedQuantity: { decrement: remToConfirm } },
+              });
+              await tx.inventoryReservation.create({
+                data: {
+                  requestItemId: item.id,
+                  bloodInventoryId: batch.id,
+                  reservedQuantity: remToConfirm,
+                  status: 'CONFIRMED',
+                  releasedAt: new Date(),
+                },
+              });
+              remToConfirm = 0;
+            }
+          }
+
+          const unreservedFulfilled = input.quantity - consumeReserved;
+          if (unreservedFulfilled > 0) {
+            await tx.inventoryReservation.create({
+              data: {
+                requestItemId: item.id,
+                bloodInventoryId: batch.id,
+                reservedQuantity: unreservedFulfilled,
+                status: 'CONFIRMED',
+                releasedAt: new Date(),
+              },
+            });
+          }
+
+          if (consumeReserved > 0) {
+            await tx.requestItem.update({
+              where: { id: item.id },
+              data: { quantityReserved: { decrement: consumeReserved } },
+            });
+          }
         } else {
           const batchRows = await tx.$queryRaw<Array<{
             id: string;
@@ -1014,7 +1631,7 @@ export class RequestService {
             SELECT id, facility_id as "facilityId", medicine_id as "medicineId",
                    batch_number as "batchNumber", total_units as "totalUnits", reserved_units as "reservedUnits",
                    expiry_date as "expiryDate", status
-            FROM medicine_inventory WHERE id = ${input.batchId}::uuid FOR UPDATE
+            FROM medicine_inventory WHERE id = ${input.batchId} FOR UPDATE
           `;
           const batch = batchRows[0];
           if (!batch) {
@@ -1033,31 +1650,79 @@ export class RequestService {
           if (batch.status !== 'AVAILABLE') {
             throw new BadRequestError(`Cannot fulfil from medicine batch in status '${batch.status}'`);
           }
-          const available = batch.totalUnits - batch.reservedUnits;
+          const activeRes = await tx.inventoryReservation.findMany({
+            where: {
+              requestItemId: item.id,
+              medicineInventoryId: batch.id,
+              status: 'ACTIVE',
+            },
+            orderBy: { createdAt: 'asc' },
+          });
+          const reservedForThisItem = activeRes.reduce((sum, r) => sum + r.reservedQuantity, 0);
+          const available = (batch.totalUnits - batch.reservedUnits) + reservedForThisItem;
           if (available < input.quantity) {
             throw new ConflictError(
               `Insufficient available stock in batch '${batch.batchNumber}'. Available: ${available}, Requested: ${input.quantity}`
             );
           }
 
+          const consumeReserved = Math.min(input.quantity, reservedForThisItem);
           batchNumber = batch.batchNumber;
           await tx.medicineInventory.update({
             where: { id: batch.id },
             data: {
               totalUnits: { decrement: input.quantity },
+              ...(consumeReserved > 0 ? { reservedUnits: { decrement: consumeReserved } } : {}),
               updatedAt: new Date(),
             },
           });
 
-          await tx.inventoryReservation.create({
-            data: {
-              requestItemId: item.id,
-              medicineInventoryId: batch.id,
-              reservedQuantity: input.quantity,
-              status: 'CONFIRMED',
-              releasedAt: new Date(),
-            },
-          });
+          let remToConfirm = consumeReserved;
+          for (const res of activeRes) {
+            if (remToConfirm <= 0) break;
+            if (res.reservedQuantity <= remToConfirm) {
+              await tx.inventoryReservation.update({
+                where: { id: res.id },
+                data: { status: 'CONFIRMED', releasedAt: new Date() },
+              });
+              remToConfirm -= res.reservedQuantity;
+            } else {
+              await tx.inventoryReservation.update({
+                where: { id: res.id },
+                data: { reservedQuantity: { decrement: remToConfirm } },
+              });
+              await tx.inventoryReservation.create({
+                data: {
+                  requestItemId: item.id,
+                  medicineInventoryId: batch.id,
+                  reservedQuantity: remToConfirm,
+                  status: 'CONFIRMED',
+                  releasedAt: new Date(),
+                },
+              });
+              remToConfirm = 0;
+            }
+          }
+
+          const unreservedFulfilled = input.quantity - consumeReserved;
+          if (unreservedFulfilled > 0) {
+            await tx.inventoryReservation.create({
+              data: {
+                requestItemId: item.id,
+                medicineInventoryId: batch.id,
+                reservedQuantity: unreservedFulfilled,
+                status: 'CONFIRMED',
+                releasedAt: new Date(),
+              },
+            });
+          }
+
+          if (consumeReserved > 0) {
+            await tx.requestItem.update({
+              where: { id: item.id },
+              data: { quantityReserved: { decrement: consumeReserved } },
+            });
+          }
         }
 
         const newFulfilled = lockedItem.quantityFulfilled + input.quantity;
@@ -1171,10 +1836,42 @@ export class RequestService {
       if (batch.status !== 'AVAILABLE') {
         throw new BadRequestError(`Cannot fulfil from blood batch in status '${batch.status}'`);
       }
-      if (batch.availableUnits < input.quantity) {
+      const activeRes = Array.from(InventoryService.reservationsStore.values()).filter(
+        (r) =>
+          r.requestItemId === storeItem.id &&
+          r.inventoryType === 'BLOOD' &&
+          r.batchId === batch.id &&
+          r.status === 'ACTIVE'
+      );
+      const reservedForThisItem = activeRes.reduce((sum, r) => sum + r.reservedQuantity, 0);
+      const available = batch.availableUnits + reservedForThisItem;
+      if (available < input.quantity) {
         throw new ConflictError(
-          `Insufficient available stock in batch '${batch.batchNumber}'. Available: ${batch.availableUnits}, Requested: ${input.quantity}`
+          `Insufficient available stock in batch '${batch.batchNumber}'. Available: ${available}, Requested: ${input.quantity}`
         );
+      }
+      const consumeReserved = Math.min(input.quantity, reservedForThisItem);
+      if (consumeReserved > 0) {
+        const memBatch = InventoryService.bloodInventoryStore.get(batch.id);
+        if (memBatch) {
+          memBatch.reservedUnits = Math.max(0, memBatch.reservedUnits - consumeReserved);
+          InventoryService.bloodInventoryStore.set(batch.id, memBatch);
+        }
+        let remToConfirm = consumeReserved;
+        for (const res of activeRes) {
+          if (remToConfirm <= 0) break;
+          if (res.reservedQuantity <= remToConfirm) {
+            res.status = 'CONFIRMED';
+            res.releasedAt = new Date();
+            InventoryService.reservationsStore.set(res.id, res);
+            remToConfirm -= res.reservedQuantity;
+          } else {
+            res.reservedQuantity -= remToConfirm;
+            InventoryService.reservationsStore.set(res.id, res);
+            remToConfirm = 0;
+          }
+        }
+        storeItem.quantityReserved = Math.max(0, storeItem.quantityReserved - consumeReserved);
       }
       batchNumber = batch.batchNumber;
       await this.inventoryService.updateBloodStock(
@@ -1196,10 +1893,42 @@ export class RequestService {
       if (batch.status !== 'AVAILABLE') {
         throw new BadRequestError(`Cannot fulfil from medicine batch in status '${batch.status}'`);
       }
-      if (batch.availableUnits < input.quantity) {
+      const activeRes = Array.from(InventoryService.reservationsStore.values()).filter(
+        (r) =>
+          r.requestItemId === storeItem.id &&
+          r.inventoryType === 'MEDICINE' &&
+          r.batchId === batch.id &&
+          r.status === 'ACTIVE'
+      );
+      const reservedForThisItem = activeRes.reduce((sum, r) => sum + r.reservedQuantity, 0);
+      const available = batch.availableUnits + reservedForThisItem;
+      if (available < input.quantity) {
         throw new ConflictError(
-          `Insufficient available stock in batch '${batch.batchNumber}'. Available: ${batch.availableUnits}, Requested: ${input.quantity}`
+          `Insufficient available stock in batch '${batch.batchNumber}'. Available: ${available}, Requested: ${input.quantity}`
         );
+      }
+      const consumeReserved = Math.min(input.quantity, reservedForThisItem);
+      if (consumeReserved > 0) {
+        const memBatch = InventoryService.medicineInventoryStore.get(batch.id);
+        if (memBatch) {
+          memBatch.reservedUnits = Math.max(0, memBatch.reservedUnits - consumeReserved);
+          InventoryService.medicineInventoryStore.set(batch.id, memBatch);
+        }
+        let remToConfirm = consumeReserved;
+        for (const res of activeRes) {
+          if (remToConfirm <= 0) break;
+          if (res.reservedQuantity <= remToConfirm) {
+            res.status = 'CONFIRMED';
+            res.releasedAt = new Date();
+            InventoryService.reservationsStore.set(res.id, res);
+            remToConfirm -= res.reservedQuantity;
+          } else {
+            res.reservedQuantity -= remToConfirm;
+            InventoryService.reservationsStore.set(res.id, res);
+            remToConfirm = 0;
+          }
+        }
+        storeItem.quantityReserved = Math.max(0, storeItem.quantityReserved - consumeReserved);
       }
       batchNumber = batch.batchNumber;
       await this.inventoryService.updateMedicineStock(
