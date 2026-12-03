@@ -13,13 +13,27 @@ import {
   RequestRecord,
   RequestStatus,
   RequestType,
+  RequestScope,
   UrgencyLevel,
   SheetColumnMapping,
   SheetPreviewResult,
   MyFacilitySheetInfo,
 } from '../types/api';
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5001/api';
+function resolveApiBase(): string {
+  const configured = (import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL || '').trim();
+  if (configured) {
+    return configured.replace(/\/+$/, '');
+  }
+  if (import.meta.env.PROD) {
+    throw new Error(
+      'VITE_API_URL is not configured for production build. Set VITE_API_URL in Vercel environment variables.'
+    );
+  }
+  return 'http://localhost:5001/api';
+}
+
+const API_BASE = resolveApiBase();
 const TOKEN_KEY = 'lifelink_token';
 
 export function getStoredToken(): string | null {
@@ -80,6 +94,14 @@ export const apiClient = {
     const res = await apiFetch<{ data: { user: AuthUser; token: string } }>('/auth/login', {
       method: 'POST',
       body: JSON.stringify({ email, password }),
+    });
+    return res.data;
+  },
+
+  async loginWithGoogle(idToken: string): Promise<{ user: AuthUser; token: string }> {
+    const res = await apiFetch<{ data: { user: AuthUser; token: string } }>('/auth/google', {
+      method: 'POST',
+      body: JSON.stringify({ idToken }),
     });
     return res.data;
   },
@@ -251,6 +273,8 @@ export const apiClient = {
           bloodComponentId?: string;
           componentId?: string;
           quantity: number;
+          requestScope?: RequestScope;
+          requesterCity?: string;
           urgency: UrgencyLevel;
           clinicalNotes?: string;
         }
@@ -259,6 +283,8 @@ export const apiClient = {
           facilityId: string;
           medicineId: string;
           quantity: number;
+          requestScope?: RequestScope;
+          requesterCity?: string;
           urgency: UrgencyLevel;
           clinicalNotes?: string;
         }
@@ -571,19 +597,15 @@ export const apiClient = {
   },
 
   async getGoogleSheetTemplate(): Promise<{
+    officialTemplateUrl: string;
+    requiredColumns: string[];
     instructions: string[];
-    bloodHeaders: string[];
-    medicineHeaders: string[];
-    bloodCsv: string;
-    medicineCsv: string;
   }> {
     const res = await apiFetch<{
       data: {
+        officialTemplateUrl: string;
+        requiredColumns: string[];
         instructions: string[];
-        bloodHeaders: string[];
-        medicineHeaders: string[];
-        bloodCsv: string;
-        medicineCsv: string;
       };
     }>('/sheets/template');
     return res.data;

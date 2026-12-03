@@ -11,6 +11,8 @@ export class PrismaUserRepository implements IUserRepository {
       id: user.id,
       email: user.email,
       passwordHash: user.passwordHash,
+      googleId: user.googleId ?? null,
+      authProvider: (user.authProvider as 'LOCAL' | 'GOOGLE') || 'LOCAL',
       fullName: user.fullName,
       phone: user.phone,
       role: user.role,
@@ -19,6 +21,7 @@ export class PrismaUserRepository implements IUserRepository {
       hospitalName: user.hospitalName,
       contactPerson: user.contactPerson,
       address: user.address,
+      city: user.city ?? null,
       approvalStatus: user.approvalStatus,
       rejectionReason: user.rejectionReason,
       latitude: user.latitude !== null && user.latitude !== undefined ? Number(user.latitude) : null,
@@ -40,6 +43,14 @@ export class PrismaUserRepository implements IUserRepository {
     return this.mapUser(user);
   }
 
+  public async findByGoogleId(googleId: string): Promise<UserRecord | null> {
+    const user = await this.prisma.user.findUnique({
+      where: { googleId },
+    });
+    if (!user) return null;
+    return this.mapUser(user);
+  }
+
   public async findById(id: string): Promise<UserRecord | null> {
     const user = await this.prisma.user.findUnique({
       where: { id },
@@ -55,6 +66,8 @@ export class PrismaUserRepository implements IUserRepository {
       data: {
         email: userData.email.trim().toLowerCase(),
         passwordHash: userData.passwordHash,
+        googleId: userData.googleId ?? null,
+        authProvider: userData.authProvider || 'LOCAL',
         fullName: userData.fullName.trim(),
         phone: userData.phone.trim(),
         role: userData.role,
@@ -62,6 +75,7 @@ export class PrismaUserRepository implements IUserRepository {
         hospitalName: userData.hospitalName || null,
         contactPerson: userData.contactPerson || null,
         address: userData.address || null,
+        city: userData.city || null,
         approvalStatus: userData.approvalStatus || (userData.role === 'HOSPITAL' ? 'PENDING' : 'APPROVED'),
         rejectionReason: userData.rejectionReason || null,
         status: userData.status || 'ACTIVE',

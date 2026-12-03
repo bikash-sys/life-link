@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { AppNavbar } from '../components/common/AppNavbar';
 import { apiClient } from '../api/client';
-import { Medicine, MedicineInventoryBatch, Facility } from '../types/api';
+import { Medicine, MedicineInventoryBatch, Facility, OFFICIAL_TEMPLATE_URL } from '../types/api';
 import { Pill, RefreshCw, Plus, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
@@ -101,7 +101,15 @@ export const MedicineInventoryPage: React.FC = () => {
               Live essential medicine stock batches, expiries, and facility allocations.
             </p>
           </div>
-          <div style={{ display: 'flex', gap: '0.6rem' }}>
+          <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>
+            <a
+              href={OFFICIAL_TEMPLATE_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', padding: '0.5rem 0.85rem', borderRadius: '0.375rem', background: '#f8fafc', border: '1px solid #cbd5e1', fontWeight: 600, fontSize: '0.85rem', color: '#0f172a', textDecoration: 'none' }}
+            >
+              Open LifeLink Inventory Template
+            </a>
             <button onClick={() => void loadData()} style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', padding: '0.5rem 0.85rem', borderRadius: '0.375rem', background: '#ffffff', border: '1px solid #cbd5e1', fontWeight: 600, fontSize: '0.85rem', cursor: 'pointer' }}>
               <RefreshCw size={15} /> Refresh
             </button>

@@ -3,6 +3,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { BloodSearchPage } from './pages/user/BloodSearchPage';
 import { RegisterPage } from './pages/RegisterPage';
+import { RequestForm } from './components/RequestForm';
 import { AuthProvider } from './context/AuthContext';
 import { apiClient } from './api/client';
 
@@ -81,7 +82,7 @@ describe('Frontend Geolocation & Google Sheets UI', () => {
     });
   });
 
-  it('RegisterPage renders Google Sheets live inventory and coordinates section for Hospital registration', async () => {
+  it('RegisterPage renders Open LifeLink Inventory Template link, copy instructions, and zero CSV downloads for Hospital registration', async () => {
     render(
       <MemoryRouter>
         <AuthProvider>
@@ -93,9 +94,33 @@ describe('Frontend Geolocation & Google Sheets UI', () => {
     const hospBtn = screen.getByRole('button', { name: /hospital/i });
     fireEvent.click(hospBtn);
 
-    expect(await screen.findByText(/Google Sheets Live Inventory/i)).toBeInTheDocument();
-    expect(screen.getByPlaceholderText(/https:\/\/docs\.google\.com\/spreadsheets\/d/i)).toBeInTheDocument();
+    const tplLink = await screen.findByRole('link', { name: /Open LifeLink Inventory Template/i });
+    expect(tplLink).toHaveAttribute(
+      'href',
+      'https://docs.google.com/spreadsheets/d/1UzWpYBSBxNCD16chVBtzS-MJ5KFtQ8XJ7-MRrAu0PiE/edit?usp=sharing'
+    );
+    expect(screen.queryByText(/Download Blood CSV/i)).not.toBeInTheDocument();
+    expect(screen.getByPlaceholderText(/YOUR_COPIED_SHEET_ID/i)).toBeInTheDocument();
     expect(screen.getByPlaceholderText(/Latitude/i)).toBeInTheDocument();
     expect(screen.getByPlaceholderText(/Longitude/i)).toBeInTheDocument();
+  });
+
+  it('RequestForm renders LOCAL REQUEST and NATIONWIDE REQUEST scope options with clear descriptions', async () => {
+    vi.spyOn(apiClient, 'listFacilities').mockResolvedValue([]);
+    vi.spyOn(apiClient, 'listBloodComponents').mockResolvedValue([]);
+    vi.spyOn(apiClient, 'listMedicines').mockResolvedValue([]);
+
+    render(
+      <MemoryRouter>
+        <AuthProvider>
+          <RequestForm onCreated={() => {}} />
+        </AuthProvider>
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByText('LOCAL REQUEST')).toBeInTheDocument();
+    expect(screen.getByText(/Your request will be visible only to hospitals in your city\./i)).toBeInTheDocument();
+    expect(screen.getByText('NATIONWIDE REQUEST')).toBeInTheDocument();
+    expect(screen.getByText(/Your request will be visible to hospitals across India\./i)).toBeInTheDocument();
   });
 });

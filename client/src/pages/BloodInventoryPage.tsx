@@ -9,6 +9,7 @@ import { BatchDetailModal } from '../components/blood/BatchDetailModal';
 import { MedicalNotice } from '../components/common/MedicalNotice';
 import { BloodGroup, InventoryHealthStatus, BloodBatchItem } from '../types';
 import { apiClient } from '../api/client';
+import { OFFICIAL_TEMPLATE_URL } from '../types/api';
 import { useAuth } from '../context/AuthContext';
 
 export const BloodInventoryPage: React.FC = () => {
@@ -153,7 +154,15 @@ export const BloodInventoryPage: React.FC = () => {
             </p>
           </div>
 
-          <div style={{ display: 'flex', gap: '0.6rem' }}>
+          <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>
+            <a
+              href={OFFICIAL_TEMPLATE_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', padding: '0.5rem 0.85rem', borderRadius: '0.375rem', border: '1px solid #cbd5e1', background: '#f8fafc', fontWeight: 600, fontSize: '0.85rem', color: '#0f172a', textDecoration: 'none' }}
+            >
+              Open LifeLink Inventory Template
+            </a>
             <button
               type="button"
               onClick={() => void loadBatches()}

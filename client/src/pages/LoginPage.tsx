@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Activity, Eye, EyeOff, Lock, Mail, Clock, XCircle, AlertTriangle, ArrowRight } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { GoogleSignInButton } from '../components/common/GoogleSignInButton';
 
 type ScreenView = 'FORM' | 'PENDING_APPROVAL' | 'REJECTED';
 
@@ -244,6 +245,31 @@ export const LoginPage: React.FC = () => {
                 )}
               </button>
             </form>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', margin: '1.25rem 0' }}>
+              <div style={{ flex: 1, height: '1px', background: '#e2e8f0' }} />
+              <span style={{ fontSize: '0.75rem', color: '#64748b', fontWeight: 600 }}>OR</span>
+              <div style={{ flex: 1, height: '1px', background: '#e2e8f0' }} />
+            </div>
+
+            <GoogleSignInButton
+              mode="signin"
+              onSuccess={(profile) => {
+                if (profile.role === 'ADMIN') navigate('/admin');
+                else if (profile.role === 'HOSPITAL') navigate('/hospital');
+                else navigate('/dashboard');
+              }}
+              onError={(msg) => {
+                if (msg.toLowerCase().includes('pending admin approval')) {
+                  setScreenView('PENDING_APPROVAL');
+                } else if (msg.toLowerCase().includes('rejected')) {
+                  setStatusReason(msg);
+                  setScreenView('REJECTED');
+                } else {
+                  setErrorMsg(msg);
+                }
+              }}
+            />
 
             <div style={{ marginTop: '1.5rem', paddingTop: '1.25rem', borderTop: '1px solid #e2e8f0', textAlign: 'center', fontSize: '0.875rem', color: '#475569' }}>
               Don&apos;t have an account?{' '}

@@ -176,6 +176,7 @@ export const MyRequestsPage: React.FC = () => {
               <thead>
                 <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0', color: '#64748b', fontSize: '0.75rem', textTransform: 'uppercase' }}>
                   <th style={{ padding: '0.75rem 1rem' }}>Request # / Type</th>
+                  <th style={{ padding: '0.75rem 1rem' }}>Scope / City</th>
                   <th style={{ padding: '0.75rem 1rem' }}>Requested Item</th>
                   <th style={{ padding: '0.75rem 1rem' }}>Facility</th>
                   <th style={{ padding: '0.75rem 1rem' }}>Quantity</th>
@@ -200,6 +201,14 @@ export const MyRequestsPage: React.FC = () => {
                           {r.requestType}
                         </span>
                         <code style={{ fontSize: '0.75rem', color: '#475569' }}>{r.requestNumber || r.id.substring(0, 8)}</code>
+                      </td>
+                      <td style={{ padding: '0.85rem 1rem' }}>
+                        <span style={{ display: 'inline-block', padding: '0.15rem 0.45rem', borderRadius: '0.25rem', fontSize: '0.7rem', fontWeight: 700, background: r.requestScope === 'NATIONWIDE' ? '#ede9fe' : '#e0f2fe', color: r.requestScope === 'NATIONWIDE' ? '#5b21b6' : '#0369a1' }}>
+                          {r.requestScope || 'LOCAL'}
+                        </span>
+                        <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: '0.15rem' }}>
+                          {r.requesterCity || r.facilityCity || '—'}
+                        </div>
                       </td>
                       <td style={{ padding: '0.85rem 1rem', fontWeight: 600, color: '#0f172a' }}>{itemLabel}</td>
                       <td style={{ padding: '0.85rem 1rem', color: '#334155' }}>{r.facilityName || r.facilityId.substring(0, 8)}</td>
@@ -246,6 +255,8 @@ export const MyRequestsPage: React.FC = () => {
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem', marginBottom: '1rem', fontSize: '0.85rem' }}>
               <div><span style={{ color: '#64748b', display: 'block', fontSize: '0.75rem' }}>Facility</span><strong>{detailReq.facilityName || detailReq.facilityId}</strong></div>
               <div><span style={{ color: '#64748b', display: 'block', fontSize: '0.75rem' }}>Status</span><strong>{detailReq.status}</strong></div>
+              <div><span style={{ color: '#64748b', display: 'block', fontSize: '0.75rem' }}>Scope</span><strong>{detailReq.requestScope || 'LOCAL'}</strong></div>
+              <div><span style={{ color: '#64748b', display: 'block', fontSize: '0.75rem' }}>City</span><strong>{detailReq.requesterCity || detailReq.facilityCity || '—'}</strong></div>
               <div><span style={{ color: '#64748b', display: 'block', fontSize: '0.75rem' }}>Urgency</span><strong>{detailReq.urgency}</strong></div>
               <div><span style={{ color: '#64748b', display: 'block', fontSize: '0.75rem' }}>Submitted</span><span>{new Date(detailReq.createdAt).toLocaleString()}</span></div>
             </div>

@@ -4,7 +4,24 @@ import type { Express } from 'express';
 dotenv.config();
 dotenv.config({ path: '../.env' });
 
+function validateProductionEnvironment(): void {
+  if (process.env.NODE_ENV !== 'production') return;
+  const missing: string[] = [];
+  if (!process.env.DATABASE_URL?.trim()) missing.push('DATABASE_URL');
+  if (!process.env.JWT_SECRET?.trim()) missing.push('JWT_SECRET');
+  if (!process.env.FRONTEND_URL?.trim() && !process.env.CORS_ORIGIN?.trim()) {
+    missing.push('FRONTEND_URL (or CORS_ORIGIN)');
+  }
+  if (missing.length > 0) {
+    throw new Error(`Missing required production environment variables: ${missing.join(', ')}`);
+  }
+}
+
 async function start() {
+  validateProductionEnvironment();
+  const { getJwtSecret } = await import('./utils/jwt.util.js');
+  getJwtSecret();
+
   const appModule = (await import('./app.js')) as unknown as {
     default: Express;
   };

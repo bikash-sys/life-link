@@ -20,16 +20,48 @@ dotenv.config({ path: '../.env' });
 
 const app = express();
 
+// Trust Render / reverse-proxy headers (X-Forwarded-For, X-Forwarded-Proto)
+app.set('trust proxy', 1);
+
+function buildCorsOriginAllowlist(): string[] {
+  const raw = [process.env.FRONTEND_URL, process.env.CORS_ORIGIN]
+    .filter(Boolean)
+    .join(',');
+  return raw
+    .split(',')
+    .map((s) => s.trim().replace(/\/+$/, ''))
+    .filter(Boolean);
+}
+
 app.use(
   cors({
-    origin: process.env.CORS_ORIGIN || '*',
+    origin: (origin, callback) => {
+      const allowlist = buildCorsOriginAllowlist();
+      // Allow non-browser / server-to-server / curl / same-origin requests with no Origin header
+      if (!origin) {
+        callback(null, true);
+        return;
+      }
+      const normalizedOrigin = origin.replace(/\/+$/, '');
+      if (allowlist.includes('*') || allowlist.includes(normalizedOrigin)) {
+        callback(null, true);
+        return;
+      }
+      if (process.env.NODE_ENV !== 'production' && allowlist.length === 0) {
+        callback(null, true);
+        return;
+      }
+      callback(new Error(`Origin ${origin} not allowed by CORS`));
+    },
     credentials: true,
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization'],
   })
 );
 
-app.use(express.json());
+app.use(express.json({ limit: '1mb' }));
 
-// Health Check Endpoints
+// Health & Database Readiness Endpoints
 const healthHandler = (_req: Request, res: Response) => {
   res.status(200).json({
     status: 'ok',
@@ -40,8 +72,34 @@ const healthHandler = (_req: Request, res: Response) => {
   });
 };
 
+const readinessHandler = async (_req: Request, res: Response) => {
+  const storageDriver = process.env.STORAGE_DRIVER || 'in-memory';
+  if (storageDriver === 'postgres') {
+    try {
+      const { getPrismaClient } = await import('./db/prisma.js');
+      const prisma = getPrismaClient();
+      await prisma.$queryRaw`SELECT 1`;
+    } catch {
+      res.status(503).json({
+        status: 'error',
+        service: 'LifeLink API',
+        database: 'unreachable',
+        timestamp: new Date().toISOString(),
+      });
+      return;
+    }
+  }
+  res.status(200).json({
+    status: 'ok',
+    service: 'LifeLink API',
+    database: storageDriver === 'postgres' ? 'connected' : 'in-memory',
+    timestamp: new Date().toISOString(),
+  });
+};
+
 app.get('/health', healthHandler);
 app.get('/api/health', healthHandler);
+app.get('/api/health/ready', readinessHandler);
 
 // API Routes
 app.use('/api/auth', authRoutes);

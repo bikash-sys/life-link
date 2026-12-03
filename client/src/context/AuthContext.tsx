@@ -7,6 +7,7 @@ interface AuthContextType {
   user: UserProfile | null;
   isAuthenticated: boolean;
   login: (email: string, password: string) => Promise<UserProfile>;
+  loginWithGoogle: (idToken: string) => Promise<UserProfile>;
   register: (payload: { fullName: string; email: string; phone: string; city?: string; password: string }) => Promise<UserProfile>;
   registerHospital: (payload: {
     hospitalName: string;
@@ -42,7 +43,7 @@ function mapAuthUserToProfile(u: AuthUser): UserProfile {
     status: u.status || 'ACTIVE',
     facilityId: u.facilityId || null,
     facilityName: u.hospitalName || 'LifeLink Network Center',
-    facilityCity: 'Metropolis',
+    facilityCity: u.city || 'Metropolis',
     hospitalName: u.hospitalName || null,
     contactPerson: u.contactPerson || null,
     address: u.address || null,
@@ -91,6 +92,14 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
   const login = async (email: string, password: string): Promise<UserProfile> => {
     const res = await apiClient.login(email, password);
+    setStoredToken(res.token);
+    const profile = mapAuthUserToProfile(res.user);
+    setUser(profile);
+    return profile;
+  };
+
+  const loginWithGoogle = async (idToken: string): Promise<UserProfile> => {
+    const res = await apiClient.loginWithGoogle(idToken);
     setStoredToken(res.token);
     const profile = mapAuthUserToProfile(res.user);
     setUser(profile);
@@ -148,6 +157,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         user,
         isAuthenticated: !!user,
         login,
+        loginWithGoogle,
         register,
         registerHospital,
         logout,

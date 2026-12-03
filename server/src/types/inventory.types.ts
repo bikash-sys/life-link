@@ -2,13 +2,29 @@ export type BloodGroup = 'A+' | 'A-' | 'B+' | 'B-' | 'AB+' | 'AB-' | 'O+' | 'O-'
 
 export type InventoryStatus = 'AVAILABLE' | 'RESERVED' | 'EXPIRED' | 'QUARANTINED';
 
-export type DosageForm =
-  | 'TABLET'
-  | 'CAPSULE'
-  | 'INJECTION'
-  | 'SYRUP'
-  | 'VIAL'
-  | 'IV_INFUSION';
+export const SUPPORTED_DOSAGE_FORMS = [
+  'TABLET',
+  'CAPSULE',
+  'INJECTION',
+  'SYRUP',
+  'VIAL',
+  'IV_INFUSION',
+  'IV_FLUID',
+  'INHALER',
+  'POWDER',
+  'GEL',
+  'CREAM',
+  'OINTMENT',
+  'DROPS',
+  'SUSPENSION',
+  'SOLUTION',
+  'SPRAY',
+  'PATCH',
+  'SUPPOSITORY',
+  'LOZENGE',
+] as const;
+
+export type DosageForm = (typeof SUPPORTED_DOSAGE_FORMS)[number];
 
 export interface BloodComponent {
   id: string;

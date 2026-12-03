@@ -3,6 +3,7 @@ import { z } from 'zod';
 export const bloodGroupEnum = z.enum(['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-']);
 export const urgencyEnum = z.enum(['NORMAL', 'URGENT', 'CRITICAL']);
 export const requestTypeEnum = z.enum(['BLOOD', 'MEDICINE']);
+export const requestScopeEnum = z.enum(['LOCAL', 'NATIONWIDE']);
 export const requestStatusEnum = z.enum([
   'PENDING',
   'APPROVED',
@@ -21,6 +22,8 @@ const baseCreateFields = {
     .int('Quantity must be a whole number')
     .min(1, 'Quantity must be at least 1')
     .max(1000, 'Quantity cannot exceed 1000 units per request'),
+  requestScope: requestScopeEnum.optional(),
+  requesterCity: z.string().trim().max(100, 'City cannot exceed 100 characters').optional(),
   urgency: urgencyEnum.optional().default('NORMAL'),
   clinicalNotes: z.string().trim().max(1000, 'Clinical notes cannot exceed 1000 characters').optional(),
   expiresAt: z

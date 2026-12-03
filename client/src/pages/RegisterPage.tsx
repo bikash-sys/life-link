@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Activity, Eye, EyeOff, User, Building2, CheckCircle2, AlertTriangle, ArrowRight, MapPin } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { apiClient } from '../api/client';
+import { GoogleSignInButton } from '../components/common/GoogleSignInButton';
 import { SheetColumnMapping, SheetPreviewResult } from '../types/api';
 import { GoogleSheetConfigSection } from '../components/common/GoogleSheetConfigSection';
 import { useGeolocation } from '../hooks/useGeolocation';
@@ -549,6 +550,21 @@ export const RegisterPage: React.FC = () => {
                 )}
               </button>
             </form>
+
+            {registerAs === 'USER' && (
+              <div style={{ marginTop: '1.15rem' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '0.9rem' }}>
+                  <div style={{ flex: 1, height: '1px', background: '#e2e8f0' }} />
+                  <span style={{ fontSize: '0.75rem', color: '#64748b', fontWeight: 600 }}>OR</span>
+                  <div style={{ flex: 1, height: '1px', background: '#e2e8f0' }} />
+                </div>
+                <GoogleSignInButton
+                  mode="signup"
+                  onSuccess={() => navigate('/dashboard')}
+                  onError={(msg) => setErrorMsg(msg)}
+                />
+              </div>
+            )}
 
             <div style={{ marginTop: '1.5rem', paddingTop: '1.25rem', borderTop: '1px solid #e2e8f0', textAlign: 'center', fontSize: '0.875rem', color: '#475569' }}>
               Already have an account?{' '}

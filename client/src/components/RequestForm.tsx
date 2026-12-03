@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Droplets, Pill, Search, CheckCircle2, MapPin, AlertCircle, RefreshCw } from 'lucide-react';
 import { apiClient } from '../api/client';
+import { useAuth } from '../context/AuthContext';
 import {
   BloodComponent,
   BloodFacilityMatch,
@@ -9,6 +10,7 @@ import {
   Medicine,
   MedicineFacilityMatch,
   RequestRecord,
+  RequestScope,
   RequestType,
   UrgencyLevel,
 } from '../types/api';
@@ -30,13 +32,18 @@ interface RequestFormProps {
 }
 
 export const RequestForm: React.FC<RequestFormProps> = ({ onCreated, initialValues }) => {
+  const { user } = useAuth();
+  const profileCity =
+    user?.facilityCity && user.facilityCity !== 'Metropolis' ? user.facilityCity : '';
+
   const [requestType, setRequestType] = useState<RequestType>(initialValues?.requestType || 'BLOOD');
+  const [requestScope, setRequestScope] = useState<RequestScope>('LOCAL');
   const [bloodGroup, setBloodGroup] = useState<BloodGroup>(initialValues?.bloodGroup || 'O+');
   const [bloodComponentId, setBloodComponentId] = useState(initialValues?.bloodComponentId || '');
   const [medicineId, setMedicineId] = useState(initialValues?.medicineId || '');
   const [quantity, setQuantity] = useState<number>(initialValues?.quantity || 1);
   const [urgency, setUrgency] = useState<UrgencyLevel>(initialValues?.urgency || 'NORMAL');
-  const [cityFilter, setCityFilter] = useState(initialValues?.city || '');
+  const [cityFilter, setCityFilter] = useState(initialValues?.city || profileCity);
   const [facilityId, setFacilityId] = useState(initialValues?.facilityId || '');
   const [clinicalNotes, setClinicalNotes] = useState('');
 
@@ -178,6 +185,10 @@ export const RequestForm: React.FC<RequestFormProps> = ({ onCreated, initialValu
     if (requestType === 'MEDICINE' && !medicineId) {
       newFieldErrors.medicineId = 'Please select a medicine.';
     }
+    const effectiveCity = (profileCity || cityFilter).trim();
+    if (requestScope === 'LOCAL' && !effectiveCity) {
+      newFieldErrors.city = 'Your city is required for a LOCAL request.';
+    }
 
     if (Object.keys(newFieldErrors).length > 0) {
       setFieldErrors(newFieldErrors);
@@ -196,6 +207,8 @@ export const RequestForm: React.FC<RequestFormProps> = ({ onCreated, initialValu
               bloodComponentId,
               componentId: bloodComponentId,
               quantity,
+              requestScope,
+              requesterCity: effectiveCity || undefined,
               urgency,
               clinicalNotes: clinicalNotes.trim() || undefined,
             })
@@ -204,6 +217,8 @@ export const RequestForm: React.FC<RequestFormProps> = ({ onCreated, initialValu
               facilityId,
               medicineId,
               quantity,
+              requestScope,
+              requesterCity: effectiveCity || undefined,
               urgency,
               clinicalNotes: clinicalNotes.trim() || undefined,
             });
@@ -414,14 +429,84 @@ export const RequestForm: React.FC<RequestFormProps> = ({ onCreated, initialValu
             </div>
 
             <div className="form-field">
-              <label htmlFor="req-city">Preferred City (Optional)</label>
+              <label htmlFor="req-city">
+                Your City {requestScope === 'LOCAL' ? '*' : '(Optional)'}
+              </label>
               <input
                 id="req-city"
                 type="text"
                 value={cityFilter}
-                onChange={(e) => setCityFilter(e.target.value)}
-                placeholder="e.g. Kathmandu"
+                onChange={(e) => {
+                  setCityFilter(e.target.value);
+                  setFieldErrors((prev) => ({ ...prev, city: '' }));
+                }}
+                placeholder="e.g. Bengaluru, Delhi, Mumbai"
+                required={requestScope === 'LOCAL' && !profileCity}
               />
+              {fieldErrors.city && (
+                <span className="field-error-msg">{fieldErrors.city}</span>
+              )}
+            </div>
+
+            <div className="form-field" style={{ gridColumn: '1 / -1' }}>
+              <label>Request Visibility Scope *</label>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '0.75rem', marginTop: '0.25rem' }}>
+                <label
+                  style={{
+                    display: 'flex',
+                    alignItems: 'flex-start',
+                    gap: '0.6rem',
+                    padding: '0.75rem 0.9rem',
+                    borderRadius: '0.5rem',
+                    border: requestScope === 'LOCAL' ? '2px solid #2563eb' : '1px solid #cbd5e1',
+                    background: requestScope === 'LOCAL' ? '#eff6ff' : '#ffffff',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <input
+                    type="radio"
+                    name="requestScope"
+                    value="LOCAL"
+                    checked={requestScope === 'LOCAL'}
+                    onChange={() => setRequestScope('LOCAL')}
+                    style={{ marginTop: '0.2rem' }}
+                  />
+                  <div>
+                    <strong style={{ display: 'block', color: '#0f172a', fontSize: '0.85rem' }}>LOCAL REQUEST</strong>
+                    <span style={{ fontSize: '0.78rem', color: '#475569' }}>
+                      Your request will be visible only to hospitals in your city.
+                    </span>
+                  </div>
+                </label>
+
+                <label
+                  style={{
+                    display: 'flex',
+                    alignItems: 'flex-start',
+                    gap: '0.6rem',
+                    padding: '0.75rem 0.9rem',
+                    borderRadius: '0.5rem',
+                    border: requestScope === 'NATIONWIDE' ? '2px solid #2563eb' : '1px solid #cbd5e1',
+                    background: requestScope === 'NATIONWIDE' ? '#eff6ff' : '#ffffff',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <input
+                    type="radio"
+                    name="requestScope"
+                    value="NATIONWIDE"
+                    checked={requestScope === 'NATIONWIDE'}
+                    onChange={() => setRequestScope('NATIONWIDE')}
+                    style={{ marginTop: '0.2rem' }}
+                  />
+                  <div>
+                    <strong style={{ display: 'block', color: '#0f172a', fontSize: '0.85rem' }}>NATIONWIDE REQUEST</strong>
+                    <span style={{ fontSize: '0.78rem', color: '#475569' }}>
+                      Your request will be visible to hospitals across India.
+                    </span>
+                  </div>
+                </label>
+              </div>
             </div>
 
             <div className="form-field">

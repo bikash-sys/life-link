@@ -60,6 +60,19 @@ enum DosageForm {
   SYRUP
   VIAL
   IV_INFUSION
+  IV_FLUID
+  INHALER
+  POWDER
+  GEL
+  CREAM
+  OINTMENT
+  DROPS
+  SUSPENSION
+  SOLUTION
+  SPRAY
+  PATCH
+  SUPPOSITORY
+  LOZENGE
 
   @@map("dosage_form")
 }
@@ -92,6 +105,13 @@ enum RequestStatus {
   @@map("request_status")
 }
 
+enum RequestScope {
+  LOCAL
+  NATIONWIDE
+
+  @@map("request_scope")
+}
+
 enum ReservationStatus {
   ACTIVE
   CONFIRMED
@@ -105,6 +125,8 @@ model User {
   id           String    @id @default(uuid())
   email        String    @unique
   passwordHash String    @map("password_hash")
+  googleId     String?   @unique @map("google_id")
+  authProvider String    @default("LOCAL") @map("auth_provider")
   fullName     String    @map("full_name")
   phone        String
   role         UserRole                @default(USER)
@@ -112,6 +134,7 @@ model User {
   hospitalName   String?               @map("hospital_name")
   contactPerson  String?               @map("contact_person")
   address        String?               @map("address")
+  city           String?               @map("city")
   approvalStatus HospitalApprovalStatus? @default(APPROVED) @map("approval_status")
   rejectionReason String?              @map("rejection_reason")
   status       String?                 @default("ACTIVE") @map("status")
@@ -258,8 +281,11 @@ model Request {
   requestNumber String        @unique @map("request_number")
   requesterId   String        @map("requester_id")
   facilityId    String        @map("facility_id")
-  requestType   RequestType   @map("request_type")
-  urgency       UrgencyLevel  @default(NORMAL)
+  requestType    RequestType   @map("request_type")
+  requestScope   RequestScope  @default(LOCAL) @map("request_scope")
+  requesterCity  String?       @map("requester_city")
+  normalizedCity String?       @map("normalized_city")
+  urgency        UrgencyLevel  @default(NORMAL)
   status        RequestStatus @default(PENDING)
   clinicalNotes String?       @map("clinical_notes")
   expiresAt     DateTime?     @map("expires_at")
@@ -274,6 +300,7 @@ model Request {
   @@index([facilityId, status])
   @@index([requesterId, status])
   @@index([status, urgency])
+  @@index([requestScope, normalizedCity])
   @@map("requests")
 }
 

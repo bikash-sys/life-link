@@ -24,6 +24,15 @@ export class InMemoryUserRepository implements IUserRepository {
     return null;
   }
 
+  public async findByGoogleId(googleId: string): Promise<UserRecord | null> {
+    for (const user of this.users.values()) {
+      if (user.googleId && user.googleId === googleId) {
+        return { ...user };
+      }
+    }
+    return null;
+  }
+
   public async findById(id: string): Promise<UserRecord | null> {
     const user = this.users.get(id);
     return user ? { ...user } : null;
@@ -37,6 +46,8 @@ export class InMemoryUserRepository implements IUserRepository {
       id: randomUUID(),
       email: userData.email.trim().toLowerCase(),
       passwordHash: userData.passwordHash,
+      googleId: userData.googleId ?? null,
+      authProvider: userData.authProvider || 'LOCAL',
       fullName: userData.fullName.trim(),
       phone: userData.phone.trim(),
       role: userData.role,
@@ -44,6 +55,7 @@ export class InMemoryUserRepository implements IUserRepository {
       hospitalName: userData.hospitalName || null,
       contactPerson: userData.contactPerson || null,
       address: userData.address || null,
+      city: userData.city || null,
       approvalStatus: userData.approvalStatus || (userData.role === 'HOSPITAL' ? 'PENDING' : 'APPROVED'),
       rejectionReason: userData.rejectionReason || null,
       status: userData.status || 'ACTIVE',
@@ -204,6 +216,10 @@ export class SwitchableUserRepository implements IUserRepository {
 
   public async findByEmail(email: string): Promise<UserRecord | null> {
     return this.active.findByEmail(email);
+  }
+
+  public async findByGoogleId(googleId: string): Promise<UserRecord | null> {
+    return this.active.findByGoogleId(googleId);
   }
 
   public async findById(id: string): Promise<UserRecord | null> {

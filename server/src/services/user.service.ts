@@ -1,4 +1,6 @@
+import { randomBytes } from 'node:crypto';
 import { IUserRepository, SafeUser, UserRecord, HospitalApprovalStatus, UserStats } from '../types/user.types.js';
+import { verifyGoogleIdToken } from './googleAuth.service.js';
 import { userRepository } from '../repositories/user.repository.js';
 import { RegisterInput, LoginInput, RegisterHospitalInput } from '../validators/auth.validator.js';
 import { hashPassword, verifyPassword } from '../utils/password.util.js';
@@ -65,6 +67,7 @@ export class UserService {
       hospitalName: null,
       contactPerson: null,
       address: null,
+      city: null,
       approvalStatus: 'APPROVED',
       rejectionReason: null,
     });
@@ -108,6 +111,7 @@ export class UserService {
       hospitalName: null,
       contactPerson: null,
       address: null,
+      city: input.city?.trim() || null,
       approvalStatus: 'APPROVED',
       rejectionReason: null,
     });
@@ -190,6 +194,7 @@ export class UserService {
       hospitalName: input.hospitalName.trim(),
       contactPerson: input.contactPerson.trim(),
       address: fullAddress,
+      city: input.city?.trim() || null,
       latitude,
       longitude,
       sheetUrl,
@@ -211,26 +216,11 @@ export class UserService {
    * Authenticates user credentials and issues a cryptographic JWT.
    * Enforces hospital approval states and predefined admin credential restrictions.
    */
-  public async login(
-    input: LoginInput
-  ): Promise<{ user: SafeUser; token: string }> {
-    const normalizedEmail = input.email.trim().toLowerCase();
-
-    const user = await this.userRepo.findByEmail(normalizedEmail);
-    if (!user) {
-      throw new UnauthorizedError('Invalid email or password');
-    }
-
-    const isValidPassword = verifyPassword(input.password, user.passwordHash);
-    if (!isValidPassword) {
-      throw new UnauthorizedError('Invalid email or password');
-    }
-
+  private enforceLoginEligibility(user: UserRecord): { user: SafeUser; token: string } {
     if ((user.status || 'ACTIVE') === 'SUSPENDED') {
       throw new ForbiddenError('Your account has been suspended. Please contact an administrator.');
     }
 
-    // Role-based status enforcement
     if (user.role === 'HOSPITAL') {
       if (user.approvalStatus === 'PENDING') {
         throw new ForbiddenError('Your hospital registration is pending admin approval.');
@@ -262,6 +252,71 @@ export class UserService {
     });
 
     return { user: safeUser, token };
+  }
+
+  public async login(
+    input: LoginInput
+  ): Promise<{ user: SafeUser; token: string }> {
+    const normalizedEmail = input.email.trim().toLowerCase();
+
+    const user = await this.userRepo.findByEmail(normalizedEmail);
+    if (!user) {
+      throw new UnauthorizedError('Invalid email or password');
+    }
+
+    const isValidPassword = verifyPassword(input.password, user.passwordHash);
+    if (!isValidPassword) {
+      throw new UnauthorizedError('Invalid email or password');
+    }
+
+    return this.enforceLoginEligibility(user);
+  }
+
+  /**
+   * Authenticates or registers a normal USER using a verified Google OIDC ID token.
+   * Never trusts client-supplied email/role, never overwrites passwords, and prevents role escalation.
+   */
+  public async authenticateWithGoogle(
+    idToken: string,
+    verifier: typeof verifyGoogleIdToken = verifyGoogleIdToken
+  ): Promise<{ user: SafeUser; token: string }> {
+    const profile = await verifier(idToken);
+
+    let user = await this.userRepo.findByGoogleId(profile.googleId);
+
+    if (!user) {
+      const existingByEmail = await this.userRepo.findByEmail(profile.email);
+      if (existingByEmail) {
+        if (existingByEmail.googleId && existingByEmail.googleId !== profile.googleId) {
+          throw new ConflictError('This email address is already linked to a different Google account.');
+        }
+        // Safely link Google identity without modifying passwordHash or role
+        user = await this.userRepo.update(existingByEmail.id, {
+          googleId: profile.googleId,
+        });
+      } else {
+        // New Google users always get normal USER role only
+        const unguessableHash = hashPassword(randomBytes(32).toString('hex'));
+        user = await this.userRepo.create({
+          email: profile.email,
+          passwordHash: unguessableHash,
+          googleId: profile.googleId,
+          authProvider: 'GOOGLE',
+          fullName: profile.fullName,
+          phone: 'Not provided',
+          role: 'USER',
+          facilityId: null,
+          hospitalName: null,
+          contactPerson: null,
+          address: null,
+          city: null,
+          approvalStatus: 'APPROVED',
+          rejectionReason: null,
+        });
+      }
+    }
+
+    return this.enforceLoginEligibility(user);
   }
 
   /**

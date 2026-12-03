@@ -2,6 +2,8 @@ import { BloodGroup } from './inventory.types.js';
 
 export type RequestType = 'BLOOD' | 'MEDICINE';
 
+export type RequestScope = 'LOCAL' | 'NATIONWIDE';
+
 export type UrgencyLevel = 'NORMAL' | 'URGENT' | 'CRITICAL';
 
 export type RequestStatus =
@@ -66,6 +68,9 @@ export interface RequestRecord {
   facilityName?: string;
   facilityCity?: string;
   requestType: RequestType;
+  requestScope: RequestScope;
+  requesterCity?: string | null;
+  normalizedCity?: string | null;
   urgency: UrgencyLevel;
   status: RequestStatus;
   clinicalNotes?: string | null;

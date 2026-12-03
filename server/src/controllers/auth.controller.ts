@@ -1,5 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
-import { registerSchema, loginSchema, registerHospitalSchema } from '../validators/auth.validator.js';
+import { registerSchema, loginSchema, registerHospitalSchema, googleAuthSchema } from '../validators/auth.validator.js';
 import { userService } from '../services/user.service.js';
 import { UnauthorizedError } from '../errors/appError.js';
 
@@ -53,6 +53,25 @@ export const loginHandler = async (
     res.status(200).json({
       status: 'success',
       message: 'Login successful',
+      data: result,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const googleLoginHandler = async (
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    const validated = googleAuthSchema.parse(req.body);
+    const result = await userService.authenticateWithGoogle(validated.idToken);
+
+    res.status(200).json({
+      status: 'success',
+      message: 'Google sign-in successful',
       data: result,
     });
   } catch (error) {

@@ -6,6 +6,7 @@ import {
   RequestFilterOptions,
   RequestItemRecord,
   RequestRecord,
+  RequestScope,
   RequestStatus,
   RequestStatusHistoryRecord,
   RequestTransactionRecord,
@@ -22,6 +23,12 @@ import { getPrismaClient } from '../db/prisma.js';
 import { FacilityService } from './facility.service.js';
 import { InventoryService } from './inventory.service.js';
 import { BloodCompatibilityService } from './bloodCompatibility.service.js';
+import { userRepository } from '../repositories/user.repository.js';
+
+export function normalizeCity(city?: string | null): string | null {
+  const cleaned = (city || '').trim().replace(/\s+/g, ' ').toLowerCase();
+  return cleaned || null;
+}
 
 const bloodGroupToPrisma: Record<BloodGroup, string> = {
   'A+': 'A_POS',
@@ -93,7 +100,21 @@ export class RequestService {
     return dateStr < today;
   }
 
-  private async verifyFacilityStaffAccess(facilityId: string, actor: AuthUser): Promise<void> {
+  private async getActorFacilityCity(actor: AuthUser): Promise<string | null> {
+    if (!actor.facilityId) return null;
+    try {
+      const fac = await this.facilityService.getFacilityById(actor.facilityId);
+      return normalizeCity(fac.city);
+    } catch {
+      return null;
+    }
+  }
+
+  private async verifyFacilityStaffAccess(
+    facilityId: string,
+    actor: AuthUser,
+    request?: RequestRecord
+  ): Promise<void> {
     if (actor.role === 'ADMIN') return;
     if (actor.role !== 'FACILITY_STAFF' && actor.role !== 'HOSPITAL') {
       throw new ForbiddenError('Only facility staff or administrators can perform this action');
@@ -101,11 +122,24 @@ export class RequestService {
     if (actor.role === 'HOSPITAL' && actor.approvalStatus && actor.approvalStatus !== 'APPROVED') {
       throw new ForbiddenError('Hospital account must be approved to manage facility requests');
     }
+
+    if (request && request.requestScope === 'NATIONWIDE') {
+      return;
+    }
+
     const facility = await this.facilityService.getFacilityById(facilityId);
     const isAssigned = actor.facilityId === facilityId;
     const isManager = facility.managerUserId === actor.id;
     if (!isAssigned && !isManager) {
       throw new ForbiddenError('You are not authorized to manage requests for this facility');
+    }
+
+    if (request && request.requestScope === 'LOCAL') {
+      const actorCity = await this.getActorFacilityCity(actor);
+      const reqCity = normalizeCity(request.requesterCity) || normalizeCity(request.facilityCity);
+      if (actorCity && reqCity && actorCity !== reqCity) {
+        throw new ForbiddenError('You are not authorized to manage a LOCAL request from another city');
+      }
     }
   }
 
@@ -116,7 +150,21 @@ export class RequestService {
       if (actor.role === 'HOSPITAL' && actor.approvalStatus && actor.approvalStatus !== 'APPROVED') {
         throw new ForbiddenError('Hospital account must be approved to access facility requests');
       }
-      if (actor.facilityId === request.facilityId) return;
+      if (request.requestScope === 'NATIONWIDE') {
+        return;
+      }
+      // LOCAL scope: enforce city match
+      const actorCity = await this.getActorFacilityCity(actor);
+      const reqCity = normalizeCity(request.requesterCity) || normalizeCity(request.facilityCity);
+      if (actor.role === 'HOSPITAL') {
+        if (actorCity && reqCity && actorCity === reqCity) {
+          return;
+        }
+        throw new ForbiddenError('You do not have permission to access a LOCAL request from another city');
+      }
+      if (actor.facilityId === request.facilityId) {
+        if (!actorCity || !reqCity || actorCity === reqCity) return;
+      }
       try {
         const facility = await this.facilityService.getFacilityById(request.facilityId);
         if (facility.managerUserId === actor.id) return;
@@ -166,6 +214,9 @@ export class RequestService {
       facilityName: raw.facility?.name,
       facilityCity: raw.facility?.city,
       requestType: raw.requestType,
+      requestScope: (raw.requestScope as RequestScope) || 'LOCAL',
+      requesterCity: raw.requesterCity ?? raw.facility?.city ?? null,
+      normalizedCity: raw.normalizedCity ?? normalizeCity(raw.requesterCity ?? raw.facility?.city),
       urgency: raw.urgency,
       status: raw.status,
       clinicalNotes: raw.clinicalNotes ?? null,
@@ -242,6 +293,24 @@ export class RequestService {
     const requestNumber = RequestService.generateRequestNumber();
     const expiresAt = input.expiresAt ? new Date(input.expiresAt) : null;
 
+    // Resolve request scope & trusted city (never let frontend spoof a different city over profile city)
+    const requestScope: RequestScope = input.requestScope || 'LOCAL';
+    const profileUser = await userRepository.findById(actor.id).catch(() => null);
+    const profileCity = profileUser?.city?.trim() || null;
+    const submittedCity = input.requesterCity?.trim() || null;
+
+    let requesterCity: string | null = profileCity || submittedCity || null;
+    if (requestScope === 'LOCAL' && !requesterCity) {
+      if (input.requestScope === 'LOCAL') {
+        throw new BadRequestError(
+          'Your city is required to submit a LOCAL request. Please provide your city or update your profile.'
+        );
+      }
+      // Legacy callers omitting requestScope fall back to target facility city
+      requesterCity = facility.city || null;
+    }
+    const normalizedCity = normalizeCity(requesterCity);
+
     if (RequestService.isPostgres()) {
       const prisma = getPrismaClient();
       const created = await prisma.$transaction(async (tx) => {
@@ -251,6 +320,9 @@ export class RequestService {
             requesterId: actor.id,
             facilityId: input.facilityId,
             requestType: input.requestType,
+            requestScope,
+            requesterCity,
+            normalizedCity,
             urgency: input.urgency,
             status: 'PENDING',
             clinicalNotes: input.clinicalNotes ?? null,
@@ -350,6 +422,9 @@ export class RequestService {
       facilityName: facility.name,
       facilityCity: facility.city,
       requestType: input.requestType,
+      requestScope,
+      requesterCity,
+      normalizedCity,
       urgency: input.urgency,
       status: 'PENDING',
       clinicalNotes: input.clinicalNotes ?? null,
@@ -382,6 +457,7 @@ export class RequestService {
     // Determine effective visibility scope
     let effectiveRequesterId: string | undefined;
     let effectiveFacilityId: string | undefined = filters.facilityId;
+    let actorFacilityCity: string | null = null;
 
     if (actor.role === 'USER') {
       effectiveRequesterId = actor.id;
@@ -391,14 +467,14 @@ export class RequestService {
       }
       if (filters.scope === 'mine') {
         effectiveRequesterId = actor.id;
-      } else if (filters.facilityId) {
-        await this.verifyFacilityStaffAccess(filters.facilityId, actor);
-        effectiveFacilityId = filters.facilityId;
-      } else if (filters.scope === 'facility') {
-        if (!actor.facilityId) {
+      } else {
+        if (filters.facilityId) {
+          await this.verifyFacilityStaffAccess(filters.facilityId, actor);
+        } else if (filters.scope === 'facility' && !actor.facilityId) {
           throw new ForbiddenError('Staff account is not assigned to a facility');
         }
-        effectiveFacilityId = actor.facilityId;
+        actorFacilityCity = await this.getActorFacilityCity(actor);
+        effectiveFacilityId = filters.facilityId || actor.facilityId || undefined;
       }
     }
 
@@ -406,14 +482,33 @@ export class RequestService {
       const prisma = getPrismaClient();
       const where: Record<string, unknown> = {};
 
-      if ((actor.role === 'FACILITY_STAFF' || actor.role === 'HOSPITAL') && !effectiveRequesterId && !effectiveFacilityId) {
+      if (effectiveRequesterId) {
+        where.requesterId = effectiveRequesterId;
+      } else if (actor.role === 'HOSPITAL') {
+        // Hospitals see ALL NATIONWIDE requests + LOCAL requests in their own normalized city
         where.OR = [
+          { requestScope: 'NATIONWIDE' },
+          ...(actorFacilityCity
+            ? [{ requestScope: 'LOCAL', normalizedCity: actorFacilityCity }]
+            : []),
           { requesterId: actor.id },
-          ...(actor.facilityId ? [{ facilityId: actor.facilityId }] : []),
         ];
-      } else {
-        if (effectiveRequesterId) where.requesterId = effectiveRequesterId;
-        if (effectiveFacilityId) where.facilityId = effectiveFacilityId;
+      } else if (actor.role === 'FACILITY_STAFF') {
+        where.OR = [
+          { requestScope: 'NATIONWIDE' },
+          ...(effectiveFacilityId
+            ? [
+                {
+                  requestScope: 'LOCAL',
+                  facilityId: effectiveFacilityId,
+                  ...(actorFacilityCity ? { normalizedCity: actorFacilityCity } : {}),
+                },
+              ]
+            : []),
+          { requesterId: actor.id },
+        ];
+      } else if (effectiveFacilityId) {
+        where.facilityId = effectiveFacilityId;
       }
 
       if (filters.status) where.status = filters.status;
@@ -465,12 +560,23 @@ export class RequestService {
     } else if (actor.role === 'FACILITY_STAFF' || actor.role === 'HOSPITAL') {
       if (effectiveRequesterId) {
         items = items.filter((r) => r.requesterId === effectiveRequesterId);
-      } else if (effectiveFacilityId) {
-        items = items.filter((r) => r.facilityId === effectiveFacilityId);
+      } else if (actor.role === 'HOSPITAL') {
+        items = items.filter((r) => {
+          if (r.requesterId === actor.id) return true;
+          if (r.requestScope === 'NATIONWIDE') return true;
+          const reqNormCity = normalizeCity(r.requesterCity) || normalizeCity(r.facilityCity);
+          return Boolean(actorFacilityCity && reqNormCity && reqNormCity === actorFacilityCity);
+        });
       } else {
-        items = items.filter(
-          (r) => r.requesterId === actor.id || (actor.facilityId && r.facilityId === actor.facilityId)
-        );
+        items = items.filter((r) => {
+          if (r.requesterId === actor.id) return true;
+          if (r.requestScope === 'NATIONWIDE') return true;
+          const reqNormCity = normalizeCity(r.requesterCity) || normalizeCity(r.facilityCity);
+          return (
+            Boolean(effectiveFacilityId && r.facilityId === effectiveFacilityId) &&
+            (!actorFacilityCity || !reqNormCity || reqNormCity === actorFacilityCity)
+          );
+        });
       }
     } else if (effectiveFacilityId) {
       items = items.filter((r) => r.facilityId === effectiveFacilityId);
@@ -597,7 +703,7 @@ export class RequestService {
     actor: AuthUser
   ): Promise<RequestRecord> {
     const existing = await this.getRequestById(id, actor);
-    await this.verifyFacilityStaffAccess(existing.facilityId, actor);
+    await this.verifyFacilityStaffAccess(existing.facilityId, actor, existing);
 
     if (existing.requesterId === actor.id) {
       throw new ForbiddenError('Users cannot approve their own requests');
@@ -618,7 +724,7 @@ export class RequestService {
     actor: AuthUser
   ): Promise<RequestRecord> {
     const existing = await this.getRequestById(id, actor);
-    await this.verifyFacilityStaffAccess(existing.facilityId, actor);
+    await this.verifyFacilityStaffAccess(existing.facilityId, actor, existing);
 
     if (existing.status !== 'PENDING') {
       throw new BadRequestError(
@@ -638,7 +744,7 @@ export class RequestService {
 
     // Requester can cancel their own request; facility staff for that facility or ADMIN can also cancel
     if (existing.requesterId !== actor.id) {
-      await this.verifyFacilityStaffAccess(existing.facilityId, actor);
+      await this.verifyFacilityStaffAccess(existing.facilityId, actor, existing);
     }
 
     if (!['PENDING', 'APPROVED', 'RESERVED'].includes(existing.status)) {
@@ -746,7 +852,7 @@ export class RequestService {
     actor: AuthUser
   ): Promise<RequestRecord> {
     const existing = await this.getRequestById(id, actor);
-    await this.verifyFacilityStaffAccess(existing.facilityId, actor);
+    await this.verifyFacilityStaffAccess(existing.facilityId, actor, existing);
 
     if (existing.status === 'FULFILLED') {
       throw new ConflictError('Request is already fulfilled');

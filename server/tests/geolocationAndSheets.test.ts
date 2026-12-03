@@ -9,10 +9,16 @@ import {
   parseGoogleSheetUrl,
   parseCsvText,
   googleSheetsService,
+  OFFICIAL_TEMPLATE_URL,
 } from '../src/services/googleSheets.service.js';
 import { signToken } from '../src/utils/jwt.util.js';
 
-describe('Geolocation Nearest-First Sorting & Google Sheets Integration', () => {
+const UNIFIED_HEADER =
+  'Category,Item Name,Generic Name,Strength,Form / Component,Blood Group,Quantity Available,Unit,Expiry Date,Batch Number,Last Updated,Status';
+const TEST_HOSPITAL_SHEET_URL =
+  'https://docs.google.com/spreadsheets/d/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms/edit';
+
+describe('Geolocation Nearest-First Sorting & Unified 12-Column Google Sheets Integration', () => {
   beforeEach(async () => {
     await userService.resetStore();
     FacilityService.facilitiesStore.clear();
@@ -24,87 +30,197 @@ describe('Geolocation Nearest-First Sorting & Google Sheets Integration', () => 
     vi.restoreAllMocks();
   });
 
-  describe('Google Sheets URL validation (SSRF protection)', () => {
-    it('accepts valid docs.google.com/spreadsheets/d/<id> URLs and normalizes them', () => {
-      const res = parseGoogleSheetUrl(
-        'https://docs.google.com/spreadsheets/d/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms/edit?usp=sharing'
-      );
+  describe('Google Sheets URL validation (SSRF & Official Template protection)', () => {
+    it('accepts valid copied docs.google.com/spreadsheets/d/<id> URLs and normalizes them', () => {
+      const res = parseGoogleSheetUrl(`${TEST_HOSPITAL_SHEET_URL}?usp=sharing`);
       expect(res.sheetId).toBe('1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms');
-      expect(res.normalizedUrl).toBe(
-        'https://docs.google.com/spreadsheets/d/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms/edit'
-      );
+      expect(res.normalizedUrl).toBe(TEST_HOSPITAL_SHEET_URL);
+    });
+
+    it('blocks using the official LifeLink template URL as a hospital live inventory source', () => {
+      expect(() => parseGoogleSheetUrl(OFFICIAL_TEMPLATE_URL)).toThrow(/official LifeLink template/i);
     });
 
     it('rejects non-HTTPS, localhost, metadata IPs, and non-Google-Sheets domains', () => {
-      expect(() => parseGoogleSheetUrl('http://docs.google.com/spreadsheets/d/abc1234567890')).toThrow();
-      expect(() => parseGoogleSheetUrl('https://localhost:5001/spreadsheets/d/abc1234567890')).toThrow();
+      expect(() => parseGoogleSheetUrl('http://docs.google.com/spreadsheets/d/abc1234567890123')).toThrow();
+      expect(() => parseGoogleSheetUrl('https://localhost:5001/spreadsheets/d/abc1234567890123')).toThrow();
       expect(() => parseGoogleSheetUrl('https://169.254.169.254/latest/meta-data')).toThrow();
-      expect(() => parseGoogleSheetUrl('https://evil.com/spreadsheets/d/abc1234567890')).toThrow();
+      expect(() => parseGoogleSheetUrl('https://evil.com/spreadsheets/d/abc1234567890123')).toThrow();
     });
   });
 
-  describe('CSV parser & GoogleSheetsService.previewSheet', () => {
-    it('parses quoted CSV fields correctly', () => {
-      const rows = parseCsvText('blood_group,component,available_units\r\n"O+",PRBC,12\r\n"A-",WHOLE_BLOOD,4');
-      expect(rows).toEqual([
-        ['blood_group', 'component', 'available_units'],
-        ['O+', 'PRBC', '12'],
-        ['A-', 'WHOLE_BLOOD', '4'],
+  describe('Unified 12-Column CSV parser & GoogleSheetsService.previewSheet', () => {
+    it('parses valid MEDICINE and BLOOD rows across all 12 columns, ignoring empty rows', async () => {
+      const mockCsv = [
+        UNIFIED_HEADER,
+        'MEDICINE,Paracetamol,Acetaminophen,500mg,TABLET,,200,tablets,2027-06-30,MED-001,2026-04-01,In date',
+        ',,,,,,,,,,,',
+        'BLOOD,,,,WHOLE_BLOOD,O+,12,units,2027-12-31,BATCH-O-001,2026-04-01,In date',
+        'blood,,,,PRBC,A+,8,units,2027-11-15,BATCH-A-002,2026-04-01,In date',
+      ].join('\n');
+
+      vi.spyOn(globalThis, 'fetch').mockImplementation(() =>
+        Promise.resolve(new Response(mockCsv, { status: 200, headers: { 'content-type': 'text/csv' } }))
+      );
+
+      const preview = await googleSheetsService.previewSheet(TEST_HOSPITAL_SHEET_URL);
+
+      expect(preview.headers.length).toBe(12);
+      expect(preview.summary.validMedicineRows).toBe(1);
+      expect(preview.summary.totalMedicineUnits).toBe(200);
+      expect(preview.medicineRows[0].medicineName).toBe('Paracetamol');
+      expect(preview.medicineRows[0].dosageForm).toBe('TABLET');
+
+      expect(preview.summary.validBloodRows).toBe(2);
+      expect(preview.summary.totalBloodUnits).toBe(20);
+      expect(preview.bloodRows[0].bloodGroup).toBe('O+');
+      expect(['WB', 'WHOLE_BLOOD']).toContain(preview.bloodRows[0].componentCode);
+      expect(preview.invalidRows.length).toBe(0);
+    });
+
+    it('supports all expanded medicine forms (INHALER, POWDER, IV_FLUID, GEL, TABLET, CAPSULE, SYRUP, INJECTION, etc.) and normalizes formatting', async () => {
+      const mockCsv = [
+        UNIFIED_HEADER,
+        'MEDICINE,Salbutamol,Salbutamol,100mcg,INHALER,,30,inhalers,2027-06-30,M1,2026-12-01,In date',
+        'MEDICINE,ORS,Oral Rehydration Salts,20.5g,powder,,100,sachets,2027-06-30,M2,2026-12-01,In date',
+        'MEDICINE,Normal Saline,Sodium Chloride,0.9%,iv fluid,,50,bags,2027-06-30,M3,2026-12-01,In date',
+        'MEDICINE,Diclofenac,Diclofenac,1%,  GEL  ,,25,tubes,2027-06-30,M4,2026-12-01,In date',
+        'MEDICINE,Paracetamol,Acetaminophen,500mg,TABLET,,200,tablets,2027-06-30,M5,2026-12-01,In date',
+        'MEDICINE,Amoxicillin,Amoxicillin,250mg,CAPSULE,,120,capsules,2027-06-30,M6,2026-12-01,In date',
+        'MEDICINE,Azithromycin,Azithromycin,200mg/5ml,SYRUP,,40,bottles,2027-06-30,M7,2026-12-01,In date',
+        'MEDICINE,Ceftriaxone,Ceftriaxone,1g,INJECTION,,60,vials,2027-06-30,M8,2026-12-01,In date',
+      ].join('\n');
+
+      vi.spyOn(globalThis, 'fetch').mockImplementation(() =>
+        Promise.resolve(new Response(mockCsv, { status: 200, headers: { 'content-type': 'text/csv' } }))
+      );
+
+      const preview = await googleSheetsService.previewSheet(TEST_HOSPITAL_SHEET_URL);
+      expect(preview.invalidRows).toEqual([]);
+      expect(preview.summary.validMedicineRows).toBe(8);
+      expect(preview.medicineRows.map((m) => m.dosageForm)).toEqual([
+        'INHALER',
+        'POWDER',
+        'IV_FLUID',
+        'GEL',
+        'TABLET',
+        'CAPSULE',
+        'SYRUP',
+        'INJECTION',
       ]);
     });
 
-    it('auto-detects standard template headers and parses blood inventory', async () => {
+    it('supports all standard blood components (WHOLE_BLOOD, PRBC, FFP, PLATELETS, CRYOPRECIPITATE, WBC) and maps to existing catalog', async () => {
       const mockCsv = [
-        'blood_group,component,available_units,expiry_date,batch_number',
-        'O+,PRBC,15,2027-12-31,B-001',
-        'INVALID_BG,PRBC,5,2027-12-31,B-002',
+        UNIFIED_HEADER,
+        'BLOOD,,,,WHOLE_BLOOD,O+,5,units,2027-06-30,B1,2026-12-01,In date',
+        'BLOOD,,,,PRBC,A+,6,units,2027-06-30,B2,2026-12-01,In date',
+        'BLOOD,,,,FFP,AB+,4,units,2027-06-30,B3,2026-12-01,In date',
+        'BLOOD,,,,PLATELETS,B+,3,units,2027-06-30,B4,2026-12-01,In date',
+        'BLOOD,,,,CRYOPRECIPITATE,O-,2,units,2027-06-30,B5,2026-12-01,In date',
+        'BLOOD,,,,WBC,A-,1,units,2027-06-30,B6,2026-12-01,In date',
       ].join('\n');
 
-      vi.spyOn(globalThis, 'fetch').mockImplementation((url: any) => {
-        const csv = String(url).includes('Medicine') ? '' : mockCsv;
-        return Promise.resolve(
-          new Response(csv, { status: 200, headers: { 'content-type': 'text/csv' } })
-        );
-      });
-
-      const preview = await googleSheetsService.previewSheet(
-        'https://docs.google.com/spreadsheets/d/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms/edit'
+      vi.spyOn(globalThis, 'fetch').mockImplementation(() =>
+        Promise.resolve(new Response(mockCsv, { status: 200, headers: { 'content-type': 'text/csv' } }))
       );
 
-      expect(preview.summary.validBloodRows).toBe(1);
-      expect(preview.bloodRows[0].bloodGroup).toBe('O+');
-      expect(preview.bloodRows[0].unitsAvailable).toBe(15);
-      expect(preview.invalidRows.length).toBe(1);
+      const preview = await googleSheetsService.previewSheet(TEST_HOSPITAL_SHEET_URL);
+      expect(preview.invalidRows).toEqual([]);
+      expect(preview.summary.validBloodRows).toBe(6);
+      expect(preview.summary.totalBloodUnits).toBe(21);
     });
 
-    it('supports manual column mapping for custom spreadsheet headers', async () => {
+    it('excludes November 2026 expired blood stock and keeps December 18, 2026 stock eligible', async () => {
       const mockCsv = [
-        'Type,Comp,StockQty,ExpDate',
-        'A+,PRBC,9,2027-11-30',
+        UNIFIED_HEADER,
+        'BLOOD,,,,PRBC,A+,8,units,2026-11-15,B-NOV15,2026-12-01,In date',
+        'BLOOD,,,,PRBC,B-,4,units,2026-11-28,B-NOV28,2026-12-01,In date',
+        'BLOOD,,,,PRBC,B+,10,units,2026-12-18,B-DEC18,2026-12-01,In date',
       ].join('\n');
 
-      vi.spyOn(globalThis, 'fetch').mockImplementation((url: any) => {
-        const csv = String(url).includes('Medicine') ? '' : mockCsv;
-        return Promise.resolve(
-          new Response(csv, { status: 200, headers: { 'content-type': 'text/csv' } })
-        );
-      });
-
-      const preview = await googleSheetsService.previewSheet(
-        'https://docs.google.com/spreadsheets/d/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms/edit',
-        {
-          blood: {
-            bloodGroup: 'Type',
-            component: 'Comp',
-            unitsAvailable: 'StockQty',
-            expiryDate: 'ExpDate',
-          },
-        }
+      vi.spyOn(globalThis, 'fetch').mockImplementation(() =>
+        Promise.resolve(new Response(mockCsv, { status: 200, headers: { 'content-type': 'text/csv' } }))
       );
 
+      const preview = await googleSheetsService.previewSheet(TEST_HOSPITAL_SHEET_URL);
+      expect(preview.invalidRows).toEqual([]);
+      expect(preview.summary.expiredRows).toBe(2);
       expect(preview.summary.validBloodRows).toBe(1);
-      expect(preview.bloodRows[0].bloodGroup).toBe('A+');
-      expect(preview.bloodRows[0].unitsAvailable).toBe(9);
+      expect(preview.summary.totalBloodUnits).toBe(10);
+      expect(preview.bloodRows[0].isExpired).toBe(true);
+      expect(preview.bloodRows[1].isExpired).toBe(true);
+      expect(preview.bloodRows[2].isExpired).toBe(false);
+    });
+
+    it('reads columns by header name even if columns are reordered', async () => {
+      const reorderedCsv = [
+        'Status,Batch Number,Expiry Date,Unit,Quantity Available,Blood Group,Form / Component,Strength,Generic Name,Item Name,Category,Last Updated',
+        'In date,BATCH-R-1,2027-10-01,units,10,B+,PRBC,,,,BLOOD,2026-04-01',
+      ].join('\n');
+
+      vi.spyOn(globalThis, 'fetch').mockImplementation(() =>
+        Promise.resolve(new Response(reorderedCsv, { status: 200, headers: { 'content-type': 'text/csv' } }))
+      );
+
+      const preview = await googleSheetsService.previewSheet(TEST_HOSPITAL_SHEET_URL);
+      expect(preview.summary.validBloodRows).toBe(1);
+      expect(preview.bloodRows[0].bloodGroup).toBe('B+');
+      expect(preview.bloodRows[0].unitsAvailable).toBe(10);
+    });
+
+    it('validates headers and rejects spreadsheets missing required 12 columns', async () => {
+      const badHeaderCsv = 'Category,Item Name,Quantity Available\nMEDICINE,Paracetamol,10';
+      vi.spyOn(globalThis, 'fetch').mockImplementation(() =>
+        Promise.resolve(new Response(badHeaderCsv, { status: 200, headers: { 'content-type': 'text/csv' } }))
+      );
+
+      await expect(googleSheetsService.previewSheet(TEST_HOSPITAL_SHEET_URL)).rejects.toThrow(
+        /Missing required LifeLink Google Sheet columns/i
+      );
+    });
+
+    it('rejects invalid categories, missing required fields, non-blank blood group on medicine, invalid quantities, and invalid dates', async () => {
+      const mockCsv = [
+        UNIFIED_HEADER,
+        'FOOD,Apple,,,TABLET,,10,units,2027-06-30,B1,2026-04-01,In date',
+        'MEDICINE,,Acetaminophen,500mg,TABLET,,10,tablets,2027-06-30,B2,2026-04-01,In date',
+        'MEDICINE,Paracetamol,Acetaminophen,500mg,TABLET,O+,10,tablets,2027-06-30,B3,2026-04-01,In date',
+        'BLOOD,,,,PRBC,,10,units,2027-06-30,B4,2026-04-01,In date',
+        'BLOOD,,,,PRBC,O+,-5,units,2027-06-30,B5,2026-04-01,In date',
+        'BLOOD,,,,PRBC,O+,5,units,2027-02-30,B6,2026-04-01,In date',
+      ].join('\n');
+
+      vi.spyOn(globalThis, 'fetch').mockImplementation(() =>
+        Promise.resolve(new Response(mockCsv, { status: 200, headers: { 'content-type': 'text/csv' } }))
+      );
+
+      const preview = await googleSheetsService.previewSheet(TEST_HOSPITAL_SHEET_URL);
+      expect(preview.summary.validBloodRows).toBe(0);
+      expect(preview.summary.validMedicineRows).toBe(0);
+      expect(preview.invalidRows.length).toBe(6);
+    });
+
+    it('excludes expired rows even if Status says "In date", and flags Status="Expired" with future Expiry Date', async () => {
+      const mockCsv = [
+        UNIFIED_HEADER,
+        // Past date but Status says "In date" -> must be marked EXPIRED and excluded
+        'BLOOD,,,,PRBC,O+,14,units,2020-01-01,B-EXP-1,2026-04-01,In date',
+        // Future date but Status says "Expired" -> must warn and exclude safely
+        'MEDICINE,Paracetamol,Acetaminophen,500mg,TABLET,,50,tablets,2028-01-01,M-MIS-1,2026-04-01,Expired',
+      ].join('\n');
+
+      vi.spyOn(globalThis, 'fetch').mockImplementation(() =>
+        Promise.resolve(new Response(mockCsv, { status: 200, headers: { 'content-type': 'text/csv' } }))
+      );
+
+      const preview = await googleSheetsService.previewSheet(TEST_HOSPITAL_SHEET_URL);
+      expect(preview.bloodRows[0].isExpired).toBe(true);
+      expect(preview.medicineRows[0].isExpired).toBe(true);
+      expect(preview.summary.validBloodRows).toBe(0);
+      expect(preview.summary.validMedicineRows).toBe(0);
+      expect(preview.summary.expiredRows).toBe(2);
+      expect(preview.warnings.length).toBe(2);
     });
   });
 
@@ -118,7 +234,6 @@ describe('Geolocation Nearest-First Sorting & Google Sheets Integration', () => 
       const components = await invService.listBloodComponents();
       const prbc = components[0];
 
-      // Far hospital (Pokhara ~145 km from Kathmandu)
       const farFac = await facService.createFacility(
         {
           name: 'Pokhara Medical Center',
@@ -135,7 +250,6 @@ describe('Geolocation Nearest-First Sorting & Google Sheets Integration', () => 
         adminActor
       );
 
-      // Near hospital (Kathmandu ~1 km from user)
       const nearFac = await facService.createFacility(
         {
           name: 'Kathmandu Central Hospital',
@@ -152,7 +266,6 @@ describe('Geolocation Nearest-First Sorting & Google Sheets Integration', () => 
         adminActor
       );
 
-      // Hospital missing coordinates
       const noCoordFac = await facService.createFacility(
         {
           name: 'Unlocated Clinic',
@@ -209,7 +322,6 @@ describe('Geolocation Nearest-First Sorting & Google Sheets Integration', () => 
         adminActor
       );
 
-      // User located in Kathmandu (27.7100, 85.3200)
       const res = await matcher.matchBloodInventory({
         bloodGroup: 'O+',
         componentId: prbc.id,
@@ -230,11 +342,13 @@ describe('Geolocation Nearest-First Sorting & Google Sheets Integration', () => 
   });
 
   describe('Sheets API endpoints & RBAC', () => {
-    it('returns standard CSV templates from GET /api/sheets/template', async () => {
+    it('returns official LifeLink template URL and 12 required columns (no CSV download)', async () => {
       const res = await request(app).get('/api/sheets/template');
       expect(res.status).toBe(200);
-      expect(res.body.data.bloodCsv).toContain('blood_group,component,available_units');
-      expect(res.body.data.medicineCsv).toContain('medicine_name,generic_name');
+      expect(res.body.data.officialTemplateUrl).toBe(OFFICIAL_TEMPLATE_URL);
+      expect(res.body.data.requiredColumns).toHaveLength(12);
+      expect(res.body.data.bloodCsv).toBeUndefined();
+      expect(res.body.data.medicineCsv).toBeUndefined();
     });
 
     it('blocks normal USER from /api/sheets/my-facility and /api/admin/hospitals/:id/sync', async () => {

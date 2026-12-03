@@ -4,7 +4,7 @@ import { AppNavbar } from '../components/common/AppNavbar';
 import { FacilityDashboard } from '../components/FacilityDashboard';
 import { useAuth } from '../context/AuthContext';
 import { apiClient } from '../api/client';
-import { BloodInventoryBatch, MedicineInventoryBatch, AuthUser, MyFacilitySheetInfo, SheetColumnMapping, SheetPreviewResult } from '../types/api';
+import { BloodInventoryBatch, MedicineInventoryBatch, AuthUser, MyFacilitySheetInfo, SheetColumnMapping, SheetPreviewResult, OFFICIAL_TEMPLATE_URL } from '../types/api';
 import { GoogleSheetConfigSection } from '../components/common/GoogleSheetConfigSection';
 import { useGeolocation } from '../hooks/useGeolocation';
 import { Building2, Droplet, Pill, CheckCircle2, MapPin, Phone, Mail, RefreshCw, AlertTriangle } from 'lucide-react';
@@ -307,7 +307,7 @@ export const HospitalDashboardPage: React.FC = () => {
                       {facilitySheet?.isStale ? <AlertTriangle size={18} color="#f59e0b" /> : <RefreshCw size={18} color="#16a34a" />}
                     </div>
                     <div style={{ fontSize: '1rem', fontWeight: 700, color: '#0f172a', marginTop: '0.5rem' }}>
-                      {facilitySheet?.syncStatus || 'NEVER_SYNCED'}
+                      {facilitySheet?.sheetUrl ? facilitySheet.syncStatus || 'CONNECTED' : 'NOT CONNECTED'}
                     </div>
                     <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: '0.25rem' }}>
                       {facilitySheet?.lastSuccessfulSyncAt
@@ -324,14 +324,25 @@ export const HospitalDashboardPage: React.FC = () => {
                         type="button"
                         className="ll-btn ll-btn-secondary"
                         style={{ padding: '0.3rem 0.65rem', fontSize: '0.76rem' }}
-                        disabled={syncing}
+                        disabled={syncing || !facilitySheet?.sheetUrl}
                         onClick={() => void handleManualSync()}
                       >
                         <RefreshCw size={13} /> {syncing ? 'Syncing...' : 'Sync Now'}
                       </button>
                       <Link to="/hospital-dashboard?tab=profile" style={{ fontSize: '0.78rem', color: '#0284c7', fontWeight: 600, textDecoration: 'none', alignSelf: 'center' }}>
-                        Configure Sheet →
+                        Update Google Sheet Link →
                       </Link>
+                    </div>
+                    <div style={{ marginTop: '0.5rem', paddingTop: '0.5rem', borderTop: '1px solid #f1f5f9', fontSize: '0.75rem' }}>
+                      <a
+                        href={OFFICIAL_TEMPLATE_URL}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        style={{ color: '#0f172a', fontWeight: 600, textDecoration: 'underline' }}
+                      >
+                        Open LifeLink Inventory Template
+                      </a>
+                      <span style={{ color: '#64748b' }}> (File → Make a copy, then paste your link)</span>
                     </div>
                   </div>
                 </div>

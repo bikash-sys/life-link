@@ -25,6 +25,19 @@ export const dosageFormEnum = z.enum([
   'SYRUP',
   'VIAL',
   'IV_INFUSION',
+  'IV_FLUID',
+  'INHALER',
+  'POWDER',
+  'GEL',
+  'CREAM',
+  'OINTMENT',
+  'DROPS',
+  'SUSPENSION',
+  'SOLUTION',
+  'SPRAY',
+  'PATCH',
+  'SUPPOSITORY',
+  'LOZENGE',
 ]);
 
 // Date regex: YYYY-MM-DD

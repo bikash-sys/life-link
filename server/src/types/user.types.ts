@@ -8,6 +8,8 @@ export interface UserRecord {
   id: string;
   email: string;
   passwordHash: string;
+  googleId?: string | null;
+  authProvider?: 'LOCAL' | 'GOOGLE';
   fullName: string;
   phone: string;
   role: UserRole;
@@ -16,6 +18,7 @@ export interface UserRecord {
   hospitalName?: string | null;
   contactPerson?: string | null;
   address?: string | null;
+  city?: string | null;
   approvalStatus?: HospitalApprovalStatus | null;
   rejectionReason?: string | null;
   latitude?: number | null;
@@ -63,6 +66,7 @@ export interface UserStats {
  */
 export interface IUserRepository {
   findByEmail(email: string): Promise<UserRecord | null>;
+  findByGoogleId(googleId: string): Promise<UserRecord | null>;
   findById(id: string): Promise<UserRecord | null>;
   create(userData: Omit<UserRecord, 'id' | 'createdAt' | 'updatedAt'>): Promise<UserRecord>;
   update(id: string, updates: Partial<Omit<UserRecord, 'id' | 'createdAt' | 'updatedAt'>>): Promise<UserRecord>;

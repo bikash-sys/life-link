@@ -44,6 +44,12 @@ export const loginSchema = z
   })
   .strict();
 
+export const googleAuthSchema = z
+  .object({
+    idToken: z.string().trim().min(10, 'Google ID token is required'),
+  })
+  .strict();
+
 export const registerHospitalSchema = z
   .object({
     hospitalName: z

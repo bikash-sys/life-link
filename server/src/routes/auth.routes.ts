@@ -3,6 +3,7 @@ import {
   registerHandler,
   registerHospitalHandler,
   loginHandler,
+  googleLoginHandler,
   getMeHandler,
   updateProfileHandler,
   changePasswordHandler,
@@ -15,6 +16,7 @@ const router = Router();
 router.post('/register', registerHandler);
 router.post('/register-hospital', registerHospitalHandler);
 router.post('/login', loginHandler);
+router.post('/google', googleLoginHandler);
 
 // Protected Identity & Profile Endpoints
 router.get('/me', authenticate, requireAuth, getMeHandler);

@@ -6,6 +6,8 @@ import {
   googleSheetsService,
   parseGoogleSheetUrl,
   SheetColumnMapping,
+  OFFICIAL_TEMPLATE_URL,
+  UNIFIED_SHEET_HEADERS,
 } from '../services/googleSheets.service.js';
 import { geocodeAddress } from '../services/geocoding.service.js';
 import { userRepository } from '../repositories/user.repository.js';
@@ -34,59 +36,23 @@ const updateMyFacilitySchema = z.object({
   state: z.string().trim().min(1).max(100).optional(),
 });
 
-const BLOOD_TEMPLATE_CSV = [
-  'blood_group,component,available_units,expiry_date,batch_number,last_updated',
-  'O+,WHOLE_BLOOD,12,2026-12-31,BATCH-O-001,2026-04-01',
-  'A+,PRBC,8,2026-11-15,BATCH-A-002,2026-04-01',
-].join('\n');
-
-const MEDICINE_TEMPLATE_CSV = [
-  'medicine_name,generic_name,strength,dosage_form,quantity_available,unit,expiry_date,batch_number,last_updated',
-  'Paracetamol,Acetaminophen,500mg,TABLET,200,tablets,2027-06-30,MED-001,2026-04-01',
-  'Amoxicillin,Amoxicillin,250mg,CAPSULE,120,capsules,2027-03-15,MED-002,2026-04-01',
-].join('\n');
-
 /**
  * GET /api/sheets/template
- * Returns standard LifeLink Google Sheets templates for Blood Inventory and Medicine Inventory.
+ * Returns the official LifeLink Google Sheets template link and instructions (no downloadable CSV fallback).
  */
-router.get('/template', (req: Request, res: Response) => {
-  const format = req.query.format === 'csv' ? 'csv' : 'json';
-  const type = req.query.type === 'medicine' ? 'medicine' : 'blood';
-
-  if (format === 'csv') {
-    const csv = type === 'medicine' ? MEDICINE_TEMPLATE_CSV : BLOOD_TEMPLATE_CSV;
-    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-    res.setHeader(
-      'Content-Disposition',
-      `attachment; filename="lifelink_${type}_inventory_template.csv"`
-    );
-    res.status(200).send(csv);
-    return;
-  }
-
+router.get('/template', (_req: Request, res: Response) => {
   res.status(200).json({
     status: 'success',
     data: {
+      officialTemplateUrl: OFFICIAL_TEMPLATE_URL,
+      requiredColumns: UNIFIED_SHEET_HEADERS,
       instructions: [
-        'Create a Google Sheet with two tabs named "Blood Inventory" and "Medicine Inventory" (or use a single tab with standard headers).',
-        'Set sharing to "Anyone with the link" -> "Viewer".',
-        'Paste the spreadsheet link during hospital registration and click Validate & Preview.',
+        'Click "Open LifeLink Inventory Template" to open the official Google Sheet.',
+        'Select File → Make a copy and save it to your hospital Google account.',
+        'Replace the sample rows with your hospital’s actual Blood and Medicine stock.',
+        'Set General access to "Anyone with the link" and role to "Viewer".',
+        'Copy your new spreadsheet URL and paste it into LifeLink.',
       ],
-      bloodHeaders: ['blood_group', 'component', 'available_units', 'expiry_date', 'batch_number', 'last_updated'],
-      medicineHeaders: [
-        'medicine_name',
-        'generic_name',
-        'strength',
-        'dosage_form',
-        'quantity_available',
-        'unit',
-        'expiry_date',
-        'batch_number',
-        'last_updated',
-      ],
-      bloodCsv: BLOOD_TEMPLATE_CSV,
-      medicineCsv: MEDICINE_TEMPLATE_CSV,
     },
   });
 });

@@ -13,6 +13,7 @@ export interface AuthUser {
   hospitalName?: string | null;
   contactPerson?: string | null;
   address?: string | null;
+  city?: string | null;
   latitude?: number | null;
   longitude?: number | null;
   sheetUrl?: string | null;
@@ -23,43 +24,28 @@ export interface AuthUser {
   createdAt?: string;
 }
 
+export const OFFICIAL_TEMPLATE_URL =
+  'https://docs.google.com/spreadsheets/d/1UzWpYBSBxNCD16chVBtzS-MJ5KFtQ8XJ7-MRrAu0PiE/edit?usp=sharing';
+
 export interface SheetColumnMapping {
-  bloodSheetName?: string;
-  medicineSheetName?: string;
-  blood?: {
-    bloodGroup?: string;
-    component?: string;
-    unitsAvailable?: string;
-    expiryDate?: string;
-    storageLocation?: string;
-    batchNumber?: string;
-  };
-  medicine?: {
-    medicineName?: string;
-    genericName?: string;
-    strength?: string;
-    dosageForm?: string;
-    quantity?: string;
-    expiryDate?: string;
-    batchNumber?: string;
-  };
+  sheetName?: string;
+  columns?: Record<string, string>;
 }
 
 export interface SheetPreviewResult {
   sheetId: string;
   normalizedUrl: string;
-  bloodHeaders: string[];
-  medicineHeaders: string[];
-  detectedBloodMapping: NonNullable<SheetColumnMapping['blood']>;
-  detectedMedicineMapping: NonNullable<SheetColumnMapping['medicine']>;
+  headers: string[];
   bloodRows: Array<{
     rowNumber: number;
     bloodGroup: string;
     componentCode: string;
     unitsAvailable: number;
+    unit: string;
     expiryDate: string;
     batchNumber: string;
     isExpired: boolean;
+    statusMismatchWarning?: string;
   }>;
   medicineRows: Array<{
     rowNumber: number;
@@ -68,16 +54,20 @@ export interface SheetPreviewResult {
     strength: string;
     dosageForm: string;
     quantity: number;
+    unit: string;
     expiryDate: string;
     batchNumber: string;
     isExpired: boolean;
+    statusMismatchWarning?: string;
   }>;
-  invalidRows: Array<{ sheet: 'BLOOD' | 'MEDICINE'; rowNumber: number; reason: string }>;
+  invalidRows: Array<{ sheet: 'UNIFIED'; rowNumber: number; reason: string }>;
+  warnings: string[];
   summary: {
     validBloodRows: number;
     totalBloodUnits: number;
     validMedicineRows: number;
     totalMedicineUnits: number;
+    expiredRows: number;
     invalidRowCount: number;
   };
 }
@@ -111,6 +101,7 @@ export interface HospitalApplication {
   hospitalName?: string | null;
   contactPerson?: string | null;
   address?: string | null;
+  city?: string | null;
   latitude?: number | null;
   longitude?: number | null;
   sheetUrl?: string | null;
@@ -136,6 +127,7 @@ export interface AdminStats {
 
 export type BloodGroup = 'A+' | 'A-' | 'B+' | 'B-' | 'AB+' | 'AB-' | 'O+' | 'O-';
 export type RequestType = 'BLOOD' | 'MEDICINE';
+export type RequestScope = 'LOCAL' | 'NATIONWIDE';
 export type UrgencyLevel = 'NORMAL' | 'URGENT' | 'CRITICAL';
 export type RequestStatus =
   | 'PENDING'
@@ -301,6 +293,8 @@ export interface RequestRecord {
   facilityName?: string;
   facilityCity?: string;
   requestType: RequestType;
+  requestScope?: RequestScope;
+  requesterCity?: string | null;
   urgency: UrgencyLevel;
   status: RequestStatus;
   clinicalNotes?: string | null;

@@ -54,7 +54,7 @@ export class BloodCompatibilityService {
    */
   public static getCategoryForComponentCode(componentCode?: string | null): BloodComponentCategory {
     const code = (componentCode || 'PRBC').toUpperCase().trim();
-    if (code === 'FFP' || code === 'CRYOPRECIPITATE' || code === 'PLASMA') {
+    if (code === 'FFP' || code === 'CRYOPRECIPITATE' || code === 'CRYO' || code === 'PLASMA') {
       return 'PLASMA';
     }
     if (code === 'PLATELETS' || code === 'PLT') {

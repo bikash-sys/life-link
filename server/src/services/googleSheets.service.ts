@@ -1,57 +1,67 @@
 import { getPrismaClient } from '../db/prisma.js';
 import { BadRequestError } from '../errors/appError.js';
-import { BloodGroup } from '../types/inventory.types.js';
+import { BloodGroup, DosageForm, SUPPORTED_DOSAGE_FORMS, BloodComponent } from '../types/inventory.types.js';
 import { InventoryService } from './inventory.service.js';
 
+export const OFFICIAL_TEMPLATE_SHEET_ID = '1UzWpYBSBxNCD16chVBtzS-MJ5KFtQ8XJ7-MRrAu0PiE';
+export const OFFICIAL_TEMPLATE_URL =
+  'https://docs.google.com/spreadsheets/d/1UzWpYBSBxNCD16chVBtzS-MJ5KFtQ8XJ7-MRrAu0PiE/edit?usp=sharing';
+
+export const UNIFIED_SHEET_HEADERS = [
+  'Category',
+  'Item Name',
+  'Generic Name',
+  'Strength',
+  'Form / Component',
+  'Blood Group',
+  'Quantity Available',
+  'Unit',
+  'Expiry Date',
+  'Batch Number',
+  'Last Updated',
+  'Status',
+] as const;
+
 export interface SheetColumnMapping {
-  bloodSheetName?: string;
-  medicineSheetName?: string;
-  blood?: {
-    bloodGroup?: string;
-    component?: string;
-    unitsAvailable?: string;
-    expiryDate?: string;
-    storageLocation?: string;
-    batchNumber?: string;
-  };
-  medicine?: {
-    medicineName?: string;
-    genericName?: string;
-    strength?: string;
-    dosageForm?: string;
-    quantity?: string;
-    expiryDate?: string;
-    batchNumber?: string;
-  };
+  sheetName?: string;
+  columns?: Partial<Record<(typeof UNIFIED_SHEET_HEADERS)[number], string>>;
 }
 
 export interface ParsedBloodRow {
   rowNumber: number;
   bloodGroup: BloodGroup;
   componentCode: string;
-  componentId: string;
+  componentId: string | null;
   unitsAvailable: number;
+  unit: string;
   expiryDate: string;
+  lastUpdated: string | null;
+  sheetStatus: string;
   storageLocation: string;
   batchNumber: string;
   isExpired: boolean;
+  statusMismatchWarning?: string;
 }
 
 export interface ParsedMedicineRow {
   rowNumber: number;
-  medicineId: string;
+  medicineId: string | null;
   medicineName: string;
   genericName: string;
   strength: string;
-  dosageForm: string;
+  dosageForm: DosageForm;
   quantity: number;
+  unit: string;
   expiryDate: string;
+  lastUpdated: string | null;
+  sheetStatus: string;
   batchNumber: string;
   isExpired: boolean;
+  statusMismatchWarning?: string;
 }
 
 export interface SheetInvalidRow {
-  sheet: 'BLOOD' | 'MEDICINE';
+  sheet: 'UNIFIED';
   rowNumber: number;
   reason: string;
 }
@@ -59,23 +69,155 @@ export interface SheetInvalidRow {
 export interface SheetPreviewResult {
   sheetId: string;
   normalizedUrl: string;
-  bloodHeaders: string[];
-  medicineHeaders: string[];
-  detectedBloodMapping: NonNullable<SheetColumnMapping['blood']>;
-  detectedMedicineMapping: NonNullable<SheetColumnMapping['medicine']>;
+  headers: string[];
   bloodRows: ParsedBloodRow[];
   medicineRows: ParsedMedicineRow[];
   invalidRows: SheetInvalidRow[];
+  warnings: string[];
   summary: {
     validBloodRows: number;
     totalBloodUnits: number;
     validMedicineRows: number;
     totalMedicineUnits: number;
+    expiredRows: number;
     invalidRowCount: number;
   };
 }
 
 const VALID_BLOOD_GROUPS = new Set<BloodGroup>(['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-']);
+const VALID_DOSAGE_FORMS = new Set<DosageForm>(SUPPORTED_DOSAGE_FORMS);
+
+const DOSAGE_FORM_ALIASES: Record<string, DosageForm> = {
+  TABLETS: 'TABLET',
+  TAB: 'TABLET',
+  TABS: 'TABLET',
+  CAPSULES: 'CAPSULE',
+  CAP: 'CAPSULE',
+  CAPS: 'CAPSULE',
+  INJECTIONS: 'INJECTION',
+  INJ: 'INJECTION',
+  VIALS: 'VIAL',
+  SYRUPS: 'SYRUP',
+  IVFLUID: 'IV_FLUID',
+  IVFLUIDS: 'IV_FLUID',
+  IV_FLUIDS: 'IV_FLUID',
+  IVINFUSION: 'IV_INFUSION',
+  IV_INFUSIONS: 'IV_INFUSION',
+  EYEDROPS: 'DROPS',
+  EARDROPS: 'DROPS',
+  DROP: 'DROPS',
+  NASALSPRAY: 'SPRAY',
+  SPRAYS: 'SPRAY',
+  PATCHES: 'PATCH',
+  SUPPOSITORIES: 'SUPPOSITORY',
+  LOZENGES: 'LOZENGE',
+  INHALERS: 'INHALER',
+  POWDERS: 'POWDER',
+  GELS: 'GEL',
+  CREAMS: 'CREAM',
+  OINTMENTS: 'OINTMENT',
+  SUSPENSIONS: 'SUSPENSION',
+  SOLUTIONS: 'SOLUTION',
+};
+
+interface CanonicalBloodComponentSpec {
+  canonicalCode: string;
+  aliases: string[];
+  defaultName: string;
+  defaultShelfLifeDays: number;
+  storageTempCelsius: string;
+}
+
+const BLOOD_COMPONENT_SPECS: CanonicalBloodComponentSpec[] = [
+  {
+    canonicalCode: 'WHOLE_BLOOD',
+    aliases: ['WHOLE_BLOOD', 'WHOLEBLOOD', 'WHOLE BLOOD', 'WB'],
+    defaultName: 'Whole Blood',
+    defaultShelfLifeDays: 35,
+    storageTempCelsius: '2°C to 6°C',
+  },
+  {
+    canonicalCode: 'PRBC',
+    aliases: ['PRBC', 'PACKED_RED_BLOOD_CELLS', 'PACKED RED BLOOD CELLS', 'PACKED_RBC', 'RBC'],
+    defaultName: 'Packed Red Blood Cells',
+    defaultShelfLifeDays: 42,
+    storageTempCelsius: '2°C to 6°C',
+  },
+  {
+    canonicalCode: 'FFP',
+    aliases: ['FFP', 'FRESH_FROZEN_PLASMA', 'FRESH FROZEN PLASMA', 'PLASMA'],
+    defaultName: 'Fresh Frozen Plasma',
+    defaultShelfLifeDays: 365,
+    storageTempCelsius: '-18°C or below',
+  },
+  {
+    canonicalCode: 'PLATELETS',
+    aliases: ['PLATELETS', 'PLATELET', 'PLT', 'PLATELET_CONCENTRATE', 'PLATELET CONCENTRATE'],
+    defaultName: 'Platelet Concentrate',
+    defaultShelfLifeDays: 5,
+    storageTempCelsius: '20°C to 24°C',
+  },
+  {
+    canonicalCode: 'CRYOPRECIPITATE',
+    aliases: ['CRYOPRECIPITATE', 'CRYO'],
+    defaultName: 'Cryoprecipitate',
+    defaultShelfLifeDays: 365,
+    storageTempCelsius: '-18°C or below',
+  },
+  {
+    canonicalCode: 'WBC',
+    aliases: ['WBC', 'GRN', 'GRANULOCYTE', 'GRANULOCYTES', 'GRANULOCYTE_CONCENTRATE', 'GRANULOCYTE CONCENTRATE', 'WHITE_BLOOD_CELLS'],
+    defaultName: 'Granulocyte Concentrate',
+    defaultShelfLifeDays: 1,
+    storageTempCelsius: '20°C to 24°C',
+  },
+];
+
+export function resolveBloodComponent(
+  raw: string,
+  catalog: BloodComponent[]
+): { spec: CanonicalBloodComponentSpec; matched: BloodComponent | null } | null {
+  const norm = raw.trim().toUpperCase().replace(/[\s-]+/g, '_');
+  const normNoSpace = norm.replace(/_/g, '');
+  const spec = BLOOD_COMPONENT_SPECS.find((s) =>
+    s.aliases.some((a) => a.replace(/[\s_-]+/g, '') === normNoSpace)
+  );
+
+  // Also check direct catalog match in case custom DB component exists
+  const directMatch = catalog.find(
+    (c) =>
+      c.code.toUpperCase() === norm ||
+      c.code.toUpperCase().replace(/[^A-Z0-9]/g, '') === normNoSpace ||
+      c.name.toUpperCase().replace(/[^A-Z0-9]/g, '') === normNoSpace
+  );
+
+  if (!spec && !directMatch) return null;
+
+  const targetSpec: CanonicalBloodComponentSpec = spec || {
+    canonicalCode: directMatch!.code,
+    aliases: [directMatch!.code, directMatch!.name],
+    defaultName: directMatch!.name,
+    defaultShelfLifeDays: directMatch!.defaultShelfLifeDays,
+    storageTempCelsius: directMatch!.storageTempCelsius,
+  };
+
+  if (directMatch) {
+    return { spec: targetSpec, matched: directMatch };
+  }
+
+  // Match any catalog entry matching any alias of this canonical component
+  const matched =
+    catalog.find((c) => {
+      const cCode = c.code.toUpperCase().replace(/[^A-Z0-9]/g, '');
+      const cName = c.name.toUpperCase().replace(/[^A-Z0-9]/g, '');
+      return targetSpec.aliases.some((a) => {
+        const aNorm = a.replace(/[^A-Z0-9]/g, '');
+        return cCode === aNorm || cName === aNorm;
+      });
+    }) || null;
+
+  return { spec: targetSpec, matched };
+}
 
 const bloodGroupToPrisma: Record<BloodGroup, any> = {
   'A+': 'A_POS',
@@ -99,9 +241,12 @@ const lastSearchRefreshMap = new Map<string, number>();
 
 /**
  * Validates and extracts a Google Sheets ID strictly from docs.google.com URLs.
- * Prevents SSRF by rejecting non-HTTPS, non-Google hosts, IPs, and invalid IDs.
+ * Prevents SSRF and blocks using the official LifeLink template URL as a live hospital inventory source.
  */
-export function parseGoogleSheetUrl(rawUrl: string): { sheetId: string; normalizedUrl: string } {
+export function parseGoogleSheetUrl(
+  rawUrl: string,
+  options?: { allowOfficialTemplate?: boolean }
+): { sheetId: string; normalizedUrl: string } {
   const trimmed = (rawUrl || '').trim();
   if (!trimmed) {
     throw new BadRequestError('Google Sheets link is required.');
@@ -124,15 +269,18 @@ export function parseGoogleSheetUrl(rawUrl: string): { sheetId: string; normaliz
   }
 
   const sheetId = match[1];
+  if (!options?.allowOfficialTemplate && sheetId === OFFICIAL_TEMPLATE_SHEET_ID) {
+    throw new BadRequestError(
+      'You submitted the official LifeLink template URL. Please select File → Make a copy in Google Sheets, update it with your hospital stock, and paste your copied spreadsheet link.'
+    );
+  }
+
   return {
     sheetId,
     normalizedUrl: `https://docs.google.com/spreadsheets/d/${sheetId}/edit`,
   };
 }
 
-/**
- * Validates that any redirect target remains strictly on Google domains.
- */
 function isAllowedGoogleDomain(urlStr: string): boolean {
   try {
     const u = new URL(urlStr);
@@ -157,7 +305,7 @@ export function parseCsvText(csv: string): string[][] {
   let cell = '';
   let inQuotes = false;
 
-  const text = csv.replace(/^\uFEFF/, ''); // strip UTF-8 BOM
+  const text = csv.replace(/^\uFEFF/, '');
 
   for (let i = 0; i < text.length; i++) {
     const ch = text[i];
@@ -200,54 +348,47 @@ export function parseCsvText(csv: string): string[][] {
     rows.push(row);
   }
 
-  return rows.filter((r) => r.some((c) => c.length > 0));
+  // Ignore completely empty rows
+  return rows.filter((r) => r.some((c) => c.trim().length > 0));
 }
 
-function normalizeHeader(h: string): string {
-  return h.toLowerCase().replace(/[^a-z0-9]/g, '');
-}
-
-function findHeaderByAliases(headers: string[], aliases: string[], explicit?: string): string | undefined {
-  if (explicit && headers.includes(explicit)) return explicit;
-  const normAliases = aliases.map(normalizeHeader);
-  for (const h of headers) {
-    if (normAliases.includes(normalizeHeader(h))) {
-      return h;
-    }
-  }
-  return undefined;
+function normalizeHeaderName(value: string): string {
+  return value.toLowerCase().replace(/[^a-z0-9]/g, '');
 }
 
 function normalizeDateString(raw: string): string | null {
-  const trimmed = (raw || '').trim();
+  const trimmed = raw.trim();
   if (!trimmed) return null;
+
   if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
     const d = new Date(`${trimmed}T00:00:00Z`);
-    return Number.isNaN(d.getTime()) ? null : trimmed;
+    if (Number.isNaN(d.getTime())) return null;
+    const [y, m, day] = trimmed.split('-').map(Number);
+    if (d.getUTCFullYear() !== y || d.getUTCMonth() + 1 !== m || d.getUTCDate() !== day) {
+      return null;
+    }
+    return trimmed;
   }
+
   const parsed = new Date(trimmed);
   if (Number.isNaN(parsed.getTime())) return null;
   return parsed.toISOString().split('T')[0];
 }
 
-function normalizeBloodGroup(raw: string): BloodGroup | null {
-  const cleaned = (raw || '')
-    .trim()
-    .toUpperCase()
-    .replace(/\s+/g, '')
-    .replace('POSITIVE', '+')
-    .replace('NEGATIVE', '-')
-    .replace('POS', '+')
-    .replace('NEG', '-');
-  return VALID_BLOOD_GROUPS.has(cleaned as BloodGroup) ? (cleaned as BloodGroup) : null;
+export function normalizeDosageForm(raw: string): DosageForm | null {
+  const upper = raw.trim().toUpperCase().replace(/[\s-]+/g, '_');
+  if (VALID_DOSAGE_FORMS.has(upper as DosageForm)) {
+    return upper as DosageForm;
+  }
+  const compact = upper.replace(/_/g, '');
+  if (DOSAGE_FORM_ALIASES[upper]) return DOSAGE_FORM_ALIASES[upper];
+  if (DOSAGE_FORM_ALIASES[compact]) return DOSAGE_FORM_ALIASES[compact];
+  return null;
 }
 
 export class GoogleSheetsService {
   private inventoryService = new InventoryService();
 
-  /**
-   * Fetches a single tab from a public Google Sheet as CSV with strict SSRF, timeout, and size limits.
-   */
   public async fetchSheetCsv(sheetId: string, sheetName?: string): Promise<string> {
     const base = `https://docs.google.com/spreadsheets/d/${encodeURIComponent(sheetId)}/gviz/tq?tqx=out:csv`;
     let currentUrl = sheetName ? `${base}&sheet=${encodeURIComponent(sheetName)}` : base;
@@ -325,34 +466,40 @@ export class GoogleSheetsService {
   }
 
   /**
-   * Fetches, auto-maps (or applies manual mapping), and validates Blood & Medicine inventory from a Google Sheet.
+   * Fetches, validates headers, and parses the unified 12-column LifeLink Google Sheet format.
    */
   public async previewSheet(
     sheetUrl: string,
     mapping?: SheetColumnMapping
   ): Promise<SheetPreviewResult> {
     const { sheetId, normalizedUrl } = parseGoogleSheetUrl(sheetUrl);
+    const csv = await this.fetchSheetCsv(sheetId, mapping?.sheetName);
+    const table = parseCsvText(csv);
 
-    const bloodTab = mapping?.bloodSheetName || 'Blood Inventory';
-    const medTab = mapping?.medicineSheetName || 'Medicine Inventory';
+    if (table.length === 0) {
+      throw new BadRequestError('Google Sheet is empty. Make sure it uses the official 12-column LifeLink format.');
+    }
 
-    let bloodCsv = '';
-    try {
-      bloodCsv = await this.fetchSheetCsv(sheetId, bloodTab);
-    } catch (err) {
-      // Fallback to default first tab if named tab is absent and no explicit custom tab was set
-      if (!mapping?.bloodSheetName) {
-        bloodCsv = await this.fetchSheetCsv(sheetId);
+    const headers = table[0].map((h) => h.trim());
+    const colIndexMap = new Map<string, number>();
+
+    // Resolve each required header by name (not fixed position), honoring optional explicit mapping overrides
+    const missingHeaders: string[] = [];
+    for (const requiredHeader of UNIFIED_SHEET_HEADERS) {
+      const overrideName = mapping?.columns?.[requiredHeader];
+      const targetNorm = normalizeHeaderName(overrideName || requiredHeader);
+      const idx = headers.findIndex((h) => normalizeHeaderName(h) === targetNorm);
+      if (idx === -1) {
+        missingHeaders.push(requiredHeader);
       } else {
-        throw err;
+        colIndexMap.set(requiredHeader, idx);
       }
     }
 
-    let medicineCsv = '';
-    try {
-      medicineCsv = await this.fetchSheetCsv(sheetId, medTab);
-    } catch {
-      medicineCsv = '';
+    if (missingHeaders.length > 0) {
+      throw new BadRequestError(
+        `Missing required LifeLink Google Sheet columns: ${missingHeaders.join(', ')}. Please use the official LifeLink Inventory Template.`
+      );
     }
 
     const [components, medCatalogResult] = await Promise.all([
@@ -361,248 +508,218 @@ export class GoogleSheetsService {
     ]);
     const medicines = medCatalogResult.data;
 
-    const bloodTable = parseCsvText(bloodCsv);
-    const bloodHeaders = bloodTable[0] || [];
-    const detectedBloodMapping = {
-      bloodGroup: findHeaderByAliases(
-        bloodHeaders,
-        ['bloodgroup', 'blood_group', 'group', 'aborh', 'abo', 'bloodtype'],
-        mapping?.blood?.bloodGroup
-      ),
-      component: findHeaderByAliases(
-        bloodHeaders,
-        ['component', 'bloodcomponent', 'componentcode', 'product', 'bloodproduct'],
-        mapping?.blood?.component
-      ),
-      unitsAvailable: findHeaderByAliases(
-        bloodHeaders,
-        ['unitsavailable', 'availableunits', 'available', 'quantity', 'qty', 'units', 'stock'],
-        mapping?.blood?.unitsAvailable
-      ),
-      expiryDate: findHeaderByAliases(
-        bloodHeaders,
-        ['expirydate', 'expiry', 'expdate', 'expiration', 'validuntil'],
-        mapping?.blood?.expiryDate
-      ),
-      storageLocation: findHeaderByAliases(
-        bloodHeaders,
-        ['storagelocation', 'storage', 'location', 'vault', 'shelf'],
-        mapping?.blood?.storageLocation
-      ),
-      batchNumber: findHeaderByAliases(
-        bloodHeaders,
-        ['batchnumber', 'batch', 'batchid', 'reference', 'ref'],
-        mapping?.blood?.batchNumber
-      ),
-    };
-
-    const bloodRows: ParsedBloodRow[] = [];
-    const invalidRows: SheetInvalidRow[] = [];
     const todayIso = new Date().toISOString().split('T')[0];
+    const bloodRows: ParsedBloodRow[] = [];
+    const medicineRows: ParsedMedicineRow[] = [];
+    const invalidRows: SheetInvalidRow[] = [];
+    const warnings: string[] = [];
 
-    if (bloodTable.length > 1) {
-      const idx = (col?: string) => (col ? bloodHeaders.indexOf(col) : -1);
-      const bgIdx = idx(detectedBloodMapping.bloodGroup);
-      const compIdx = idx(detectedBloodMapping.component);
-      const qtyIdx = idx(detectedBloodMapping.unitsAvailable);
-      const expIdx = idx(detectedBloodMapping.expiryDate);
-      const locIdx = idx(detectedBloodMapping.storageLocation);
-      const batchIdx = idx(detectedBloodMapping.batchNumber);
+    const cell = (row: string[], col: (typeof UNIFIED_SHEET_HEADERS)[number]) =>
+      (row[colIndexMap.get(col)!] ?? '').trim();
 
-      for (let r = 1; r < bloodTable.length; r++) {
-        const row = bloodTable[r];
-        const rowNum = r + 1;
+    for (let r = 1; r < table.length; r++) {
+      const row = table[r];
+      const rowNum = r + 1;
 
-        const rawBg = bgIdx >= 0 ? row[bgIdx] || '' : '';
-        const bg = normalizeBloodGroup(rawBg);
-        if (!bg) {
-          invalidRows.push({ sheet: 'BLOOD', rowNumber: rowNum, reason: `Invalid blood group '${rawBg}'` });
+      if (row.every((c) => !c.trim())) continue;
+
+      const category = cell(row, 'Category').toUpperCase();
+      const itemName = cell(row, 'Item Name');
+      const genericName = cell(row, 'Generic Name');
+      const strength = cell(row, 'Strength');
+      const formOrComponent = cell(row, 'Form / Component');
+      const bloodGroupRaw = cell(row, 'Blood Group').toUpperCase();
+      const qtyRaw = cell(row, 'Quantity Available');
+      const unit = cell(row, 'Unit');
+      const expiryRaw = cell(row, 'Expiry Date');
+      const batchRaw = cell(row, 'Batch Number');
+      const lastUpdatedRaw = cell(row, 'Last Updated');
+      const statusRaw = cell(row, 'Status');
+
+      if (category !== 'MEDICINE' && category !== 'BLOOD') {
+        invalidRows.push({
+          sheet: 'UNIFIED',
+          rowNumber: rowNum,
+          reason: `Invalid Category '${category}'. Must be MEDICINE or BLOOD.`,
+        });
+        continue;
+      }
+
+      const qty = Number(qtyRaw);
+      if (qtyRaw === '' || !Number.isFinite(qty) || !Number.isInteger(qty) || qty < 0) {
+        invalidRows.push({
+          sheet: 'UNIFIED',
+          rowNumber: rowNum,
+          reason: `Invalid Quantity Available '${qtyRaw}'. Must be a non-negative whole number.`,
+        });
+        continue;
+      }
+
+      if (!unit) {
+        invalidRows.push({
+          sheet: 'UNIFIED',
+          rowNumber: rowNum,
+          reason: 'Unit is required.',
+        });
+        continue;
+      }
+
+      const expDate = normalizeDateString(expiryRaw);
+      if (!expDate) {
+        invalidRows.push({
+          sheet: 'UNIFIED',
+          rowNumber: rowNum,
+          reason: `Invalid Expiry Date '${expiryRaw}'.`,
+        });
+        continue;
+      }
+
+      const lastUpdated = lastUpdatedRaw ? normalizeDateString(lastUpdatedRaw) : null;
+      if (lastUpdatedRaw && !lastUpdated) {
+        invalidRows.push({
+          sheet: 'UNIFIED',
+          rowNumber: rowNum,
+          reason: `Invalid Last Updated date '${lastUpdatedRaw}'.`,
+        });
+        continue;
+      }
+
+      // Authoritative backend expiry calculation — never blindly trust the Status column
+      const isExpiredByDate = expDate < todayIso;
+      const statusLower = statusRaw.toLowerCase();
+      let isExpired = isExpiredByDate;
+      let statusMismatchWarning: string | undefined;
+
+      if (isExpiredByDate && statusLower === 'in date') {
+        statusMismatchWarning = `Row ${rowNum}: Sheet Status says "In date", but Expiry Date (${expDate}) has passed — treated as EXPIRED.`;
+        warnings.push(statusMismatchWarning);
+      } else if (!isExpiredByDate && statusLower === 'expired') {
+        statusMismatchWarning = `Row ${rowNum}: Sheet Status says "Expired" while Expiry Date (${expDate}) is in the future — excluded from available stock for safety.`;
+        warnings.push(statusMismatchWarning);
+        isExpired = true;
+      }
+
+      if (category === 'BLOOD') {
+        if (!VALID_BLOOD_GROUPS.has(bloodGroupRaw as BloodGroup)) {
+          invalidRows.push({
+            sheet: 'UNIFIED',
+            rowNumber: rowNum,
+            reason: `Invalid or missing Blood Group '${bloodGroupRaw}'. Use one of: A+, A-, B+, B-, AB+, AB-, O+, O-.`,
+          });
           continue;
         }
 
-        const rawComp = compIdx >= 0 ? (row[compIdx] || '').trim() : '';
-        const matchedComp = components.find(
-          (c) =>
-            c.code.toUpperCase() === rawComp.toUpperCase() ||
-            c.name.toLowerCase() === rawComp.toLowerCase()
-        );
-        if (!matchedComp) {
-          invalidRows.push({ sheet: 'BLOOD', rowNumber: rowNum, reason: `Unknown blood component '${rawComp}'` });
+        const resolvedComp = resolveBloodComponent(formOrComponent, components);
+        if (!resolvedComp) {
+          invalidRows.push({
+            sheet: 'UNIFIED',
+            rowNumber: rowNum,
+            reason: `Unsupported blood component '${formOrComponent}' in Form / Component. Use WHOLE_BLOOD, PRBC, FFP, PLATELETS, CRYOPRECIPITATE, or WBC.`,
+          });
           continue;
         }
 
-        const rawQty = qtyIdx >= 0 ? Number(row[qtyIdx]) : NaN;
-        if (!Number.isInteger(rawQty) || rawQty < 0) {
-          invalidRows.push({ sheet: 'BLOOD', rowNumber: rowNum, reason: `Invalid units '${row[qtyIdx] ?? ''}'` });
-          continue;
-        }
-
-        const rawExp = expIdx >= 0 ? row[expIdx] || '' : '';
-        const expDate = normalizeDateString(rawExp);
-        if (!expDate) {
-          invalidRows.push({ sheet: 'BLOOD', rowNumber: rowNum, reason: `Invalid expiry date '${rawExp}'` });
-          continue;
-        }
-
-        const storageLocation = locIdx >= 0 && row[locIdx] ? row[locIdx] : 'Main Blood Bank';
-        const batchNumber =
-          batchIdx >= 0 && row[batchIdx]
-            ? row[batchIdx]
-            : `GS-BLD-${bg}-${matchedComp.code}-R${rowNum}`;
-
+        const compCode = resolvedComp.matched?.code || resolvedComp.spec.canonicalCode;
+        const batchNumber = batchRaw || `GS-BLD-${bloodGroupRaw}-${compCode}-R${rowNum}`;
         bloodRows.push({
           rowNumber: rowNum,
-          bloodGroup: bg,
-          componentCode: matchedComp.code,
-          componentId: matchedComp.id,
-          unitsAvailable: rawQty,
+          bloodGroup: bloodGroupRaw as BloodGroup,
+          componentCode: compCode,
+          componentId: resolvedComp.matched?.id ?? null,
+          unitsAvailable: qty,
+          unit,
           expiryDate: expDate,
-          storageLocation,
+          lastUpdated,
+          sheetStatus: statusRaw,
+          storageLocation: 'Main Blood Bank',
           batchNumber,
-          isExpired: expDate < todayIso,
+          isExpired,
+          statusMismatchWarning,
         });
-      }
-    }
+      } else {
+        // MEDICINE
+        if (!itemName) {
+          invalidRows.push({
+            sheet: 'UNIFIED',
+            rowNumber: rowNum,
+            reason: 'Item Name is required for MEDICINE rows. Enter the medicine name in column B.',
+          });
+          continue;
+        }
 
-    const medicineTable = medicineCsv ? parseCsvText(medicineCsv) : [];
-    const medicineHeaders = medicineTable[0] || [];
-    const detectedMedicineMapping = {
-      medicineName: findHeaderByAliases(
-        medicineHeaders,
-        ['medicinename', 'medicine', 'name', 'drugname', 'brand'],
-        mapping?.medicine?.medicineName
-      ),
-      genericName: findHeaderByAliases(
-        medicineHeaders,
-        ['genericname', 'generic', 'salt', 'activeingredient'],
-        mapping?.medicine?.genericName
-      ),
-      strength: findHeaderByAliases(
-        medicineHeaders,
-        ['strength', 'dosagestrength', 'dose', 'concentration'],
-        mapping?.medicine?.strength
-      ),
-      dosageForm: findHeaderByAliases(
-        medicineHeaders,
-        ['dosageform', 'form', 'type'],
-        mapping?.medicine?.dosageForm
-      ),
-      quantity: findHeaderByAliases(
-        medicineHeaders,
-        ['quantity', 'unitsavailable', 'available', 'qty', 'stock', 'units'],
-        mapping?.medicine?.quantity
-      ),
-      expiryDate: findHeaderByAliases(
-        medicineHeaders,
-        ['expirydate', 'expiry', 'expdate', 'expiration'],
-        mapping?.medicine?.expiryDate
-      ),
-      batchNumber: findHeaderByAliases(
-        medicineHeaders,
-        ['batchnumber', 'batch', 'reference', 'ref'],
-        mapping?.medicine?.batchNumber
-      ),
-    };
+        if (bloodGroupRaw !== '') {
+          invalidRows.push({
+            sheet: 'UNIFIED',
+            rowNumber: rowNum,
+            reason: `Blood Group must be blank for MEDICINE rows (found '${bloodGroupRaw}'). Clear the Blood Group cell.`,
+          });
+          continue;
+        }
 
-    const medicineRows: ParsedMedicineRow[] = [];
-    if (medicineTable.length > 1) {
-      const idx = (col?: string) => (col ? medicineHeaders.indexOf(col) : -1);
-      const nameIdx = idx(detectedMedicineMapping.medicineName);
-      const genIdx = idx(detectedMedicineMapping.genericName);
-      const strIdx = idx(detectedMedicineMapping.strength);
-      const formIdx = idx(detectedMedicineMapping.dosageForm);
-      const qtyIdx = idx(detectedMedicineMapping.quantity);
-      const expIdx = idx(detectedMedicineMapping.expiryDate);
-      const batchIdx = idx(detectedMedicineMapping.batchNumber);
-
-      for (let r = 1; r < medicineTable.length; r++) {
-        const row = medicineTable[r];
-        const rowNum = r + 1;
-
-        const rawName = nameIdx >= 0 ? (row[nameIdx] || '').trim() : '';
-        const rawGen = genIdx >= 0 ? (row[genIdx] || '').trim() : '';
-        const rawStr = strIdx >= 0 ? (row[strIdx] || '').trim() : '';
+        const dosageForm = normalizeDosageForm(formOrComponent);
+        if (!dosageForm) {
+          invalidRows.push({
+            sheet: 'UNIFIED',
+            rowNumber: rowNum,
+            reason: `Unsupported medicine form '${formOrComponent}' in Form / Component. Supported forms: ${SUPPORTED_DOSAGE_FORMS.join(', ')}.`,
+          });
+          continue;
+        }
 
         const matchedMed = medicines.find((m) => {
-          const nameMatch = rawName && m.name.toLowerCase() === rawName.toLowerCase();
-          const genMatch = rawGen && m.genericName.toLowerCase() === rawGen.toLowerCase();
-          const strMatch = !rawStr || m.strength.toLowerCase() === rawStr.toLowerCase();
+          const nameMatch = m.name.toLowerCase() === itemName.toLowerCase();
+          const genMatch = genericName && m.genericName.toLowerCase() === genericName.toLowerCase();
+          const strMatch = !strength || m.strength.toLowerCase() === strength.toLowerCase();
           return (nameMatch || genMatch) && strMatch;
         });
 
-        if (!matchedMed) {
-          invalidRows.push({
-            sheet: 'MEDICINE',
-            rowNumber: rowNum,
-            reason: `Medicine '${rawName || rawGen}' (${rawStr}) not found in LifeLink catalog`,
-          });
-          continue;
-        }
-
-        const rawQty = qtyIdx >= 0 ? Number(row[qtyIdx]) : NaN;
-        if (!Number.isInteger(rawQty) || rawQty < 0) {
-          invalidRows.push({
-            sheet: 'MEDICINE',
-            rowNumber: rowNum,
-            reason: `Invalid quantity '${row[qtyIdx] ?? ''}'`,
-          });
-          continue;
-        }
-
-        const rawExp = expIdx >= 0 ? row[expIdx] || '' : '';
-        const expDate = normalizeDateString(rawExp);
-        if (!expDate) {
-          invalidRows.push({
-            sheet: 'MEDICINE',
-            rowNumber: rowNum,
-            reason: `Invalid expiry date '${rawExp}'`,
-          });
-          continue;
-        }
-
         const batchNumber =
-          batchIdx >= 0 && row[batchIdx]
-            ? row[batchIdx]
-            : `GS-MED-${matchedMed.name.replace(/\s+/g, '').slice(0, 8)}-R${rowNum}`;
+          batchRaw || `GS-MED-${itemName.replace(/\s+/g, '').slice(0, 8)}-R${rowNum}`;
 
         medicineRows.push({
           rowNumber: rowNum,
-          medicineId: matchedMed.id,
-          medicineName: matchedMed.name,
-          genericName: matchedMed.genericName,
-          strength: matchedMed.strength,
-          dosageForm: (formIdx >= 0 && row[formIdx]) || matchedMed.dosageForm,
-          quantity: rawQty,
+          medicineId: matchedMed?.id ?? null,
+          medicineName: matchedMed?.name ?? itemName,
+          genericName: genericName || matchedMed?.genericName || itemName,
+          strength: strength || matchedMed?.strength || 'Standard',
+          dosageForm,
+          quantity: qty,
+          unit,
           expiryDate: expDate,
+          lastUpdated,
+          sheetStatus: statusRaw,
           batchNumber,
-          isExpired: expDate < todayIso,
+          isExpired,
+          statusMismatchWarning,
         });
       }
     }
+
+    const expiredRows =
+      bloodRows.filter((b) => b.isExpired).length + medicineRows.filter((m) => m.isExpired).length;
 
     return {
       sheetId,
       normalizedUrl,
-      bloodHeaders,
-      medicineHeaders,
-      detectedBloodMapping,
-      detectedMedicineMapping,
+      headers,
       bloodRows,
       medicineRows,
       invalidRows,
+      warnings,
       summary: {
         validBloodRows: bloodRows.filter((b) => !b.isExpired).length,
         totalBloodUnits: bloodRows.filter((b) => !b.isExpired).reduce((s, b) => s + b.unitsAvailable, 0),
         validMedicineRows: medicineRows.filter((m) => !m.isExpired).length,
         totalMedicineUnits: medicineRows.filter((m) => !m.isExpired).reduce((s, m) => s + m.quantity, 0),
+        expiredRows,
         invalidRowCount: invalidRows.length,
       },
     };
   }
 
   /**
-   * Authoritatively syncs a facility's blood & medicine inventory from its linked Google Sheet.
-   * Prevents overlapping syncs, preserves existing LifeLink reservations, and tracks sync status/errors/stale state.
+   * Authoritatively syncs a facility's blood & medicine inventory from its copied Google Sheet.
+   * Preserves existing LifeLink reservations, enforces expiry rules, and tracks sync status/errors/stale state.
    */
   public async syncFacilityFromSheet(
     facilityId: string,
@@ -643,7 +760,8 @@ export class GoogleSheetsService {
         (facility.sheetMapping as SheetColumnMapping) || undefined
       );
 
-      const todayDate = new Date(`${new Date().toISOString().split('T')[0]}T00:00:00Z`);
+      const todayIso = new Date().toISOString().split('T')[0];
+      const todayDate = new Date(`${todayIso}T00:00:00Z`);
 
       await prisma.$transaction(async (tx) => {
         // Sync Blood Inventory batches
@@ -653,42 +771,86 @@ export class GoogleSheetsService {
         for (const row of preview.bloodRows) {
           seenBloodBatches.add(row.batchNumber);
           const match = existingBlood.find((b) => b.batchNumber === row.batchNumber);
+
+          // Never insert new expired rows (respects chk_blood_expiry: expiry_date > collection_date)
+          if (row.isExpired) {
+            if (match) {
+              await tx.bloodInventory.update({
+                where: { id: match.id },
+                data: {
+                  totalUnits: match.reservedUnits,
+                  status: 'EXPIRED',
+                },
+              });
+            }
+            continue;
+          }
+
+          let componentId = row.componentId;
+          if (!componentId) {
+            const existingComp = await tx.bloodComponent.findFirst({
+              where: { code: { equals: row.componentCode, mode: 'insensitive' } },
+            });
+            if (existingComp) {
+              componentId = existingComp.id;
+            } else {
+              const spec = BLOOD_COMPONENT_SPECS.find((s) => s.canonicalCode === row.componentCode);
+              const createdComp = await tx.bloodComponent.create({
+                data: {
+                  code: row.componentCode,
+                  name: spec?.defaultName || row.componentCode,
+                  defaultShelfLifeDays: spec?.defaultShelfLifeDays || 35,
+                  storageTempCelsius: spec?.storageTempCelsius || '2°C to 6°C',
+                },
+              });
+              componentId = createdComp.id;
+            }
+          }
+
           const reserved = match ? match.reservedUnits : 0;
           const totalUnits = Math.max(row.unitsAvailable, reserved);
           const expObj = new Date(`${row.expiryDate}T00:00:00Z`);
-          const status = row.isExpired ? 'EXPIRED' : 'AVAILABLE';
+          // Ensure collectionDate < expiryDate to always satisfy chk_blood_expiry
+          const collectionDate =
+            expObj.getTime() <= todayDate.getTime()
+              ? new Date(expObj.getTime() - 86400000)
+              : todayDate;
 
           if (match) {
+            const safeCollection =
+              match.collectionDate && match.collectionDate.getTime() >= expObj.getTime()
+                ? new Date(expObj.getTime() - 86400000)
+                : undefined;
             await tx.bloodInventory.update({
               where: { id: match.id },
               data: {
-                componentId: row.componentId,
+                componentId,
                 bloodGroup: bloodGroupToPrisma[row.bloodGroup],
                 totalUnits,
                 expiryDate: expObj,
+                ...(safeCollection ? { collectionDate: safeCollection } : {}),
                 storageLocation: row.storageLocation,
-                status,
+                status: 'AVAILABLE',
               },
             });
           } else {
             await tx.bloodInventory.create({
               data: {
                 facilityId,
-                componentId: row.componentId,
+                componentId,
                 bloodGroup: bloodGroupToPrisma[row.bloodGroup],
                 batchNumber: row.batchNumber,
                 totalUnits,
                 reservedUnits: 0,
-                collectionDate: todayDate,
+                collectionDate,
                 expiryDate: expObj,
                 storageLocation: row.storageLocation,
-                status,
+                status: 'AVAILABLE',
               },
             });
           }
         }
 
-        // Zero out any sheet-imported blood batches removed from the sheet (preserving active reservedUnits)
         for (const existing of existingBlood) {
           if (!seenBloodBatches.has(existing.batchNumber)) {
             await tx.bloodInventory.update({
@@ -698,39 +860,76 @@ export class GoogleSheetsService {
           }
         }
 
-        // Sync Medicine Inventory batches
+        // Sync Medicine Inventory batches (creating catalog medicine entry if needed)
         const existingMeds = await tx.medicineInventory.findMany({ where: { facilityId } });
         const seenMedBatches = new Set<string>();
 
         for (const row of preview.medicineRows) {
           seenMedBatches.add(row.batchNumber);
           const match = existingMeds.find((m) => m.batchNumber === row.batchNumber);
+
+          // Skip creating new expired medicine batches; mark existing ones EXPIRED safely
+          if (row.isExpired) {
+            if (match) {
+              await tx.medicineInventory.update({
+                where: { id: match.id },
+                data: {
+                  totalUnits: match.reservedUnits,
+                  status: 'EXPIRED',
+                },
+              });
+            }
+            continue;
+          }
+
+          let medicineId = row.medicineId;
+          if (!medicineId) {
+            const foundOrCreated = await tx.medicine.findFirst({
+              where: {
+                name: { equals: row.medicineName, mode: 'insensitive' },
+                strength: { equals: row.strength, mode: 'insensitive' },
+              },
+            });
+            if (foundOrCreated) {
+              medicineId = foundOrCreated.id;
+            } else {
+              const createdMed = await tx.medicine.create({
+                data: {
+                  name: row.medicineName,
+                  genericName: row.genericName,
+                  dosageForm: row.dosageForm,
+                  strength: row.strength,
+                },
+              });
+              medicineId = createdMed.id;
+            }
+          }
+
           const reserved = match ? match.reservedUnits : 0;
           const totalUnits = Math.max(row.quantity, reserved);
           const expObj = new Date(`${row.expiryDate}T00:00:00Z`);
-          const status = row.isExpired ? 'EXPIRED' : 'AVAILABLE';
 
           if (match) {
             await tx.medicineInventory.update({
               where: { id: match.id },
               data: {
-                medicineId: row.medicineId,
+                medicineId,
                 totalUnits,
                 expiryDate: expObj,
-                status,
+                status: 'AVAILABLE',
               },
             });
           } else {
             await tx.medicineInventory.create({
               data: {
                 facilityId,
-                medicineId: row.medicineId,
+                medicineId,
                 batchNumber: row.batchNumber,
                 totalUnits,
                 reservedUnits: 0,
                 expiryDate: expObj,
                 storageLocation: 'Hospital Pharmacy',
-                status,
+                status: 'AVAILABLE',
               },
             });
           }
@@ -776,7 +975,7 @@ export class GoogleSheetsService {
   }
 
   /**
-   * Syncs all verified facilities that have a linked Google Sheet (used by background 2-min scheduler).
+   * Syncs all verified facilities that have a linked Google Sheet (2-min scheduler).
    */
   public async syncAllLinkedFacilities(): Promise<void> {
     if (process.env.STORAGE_DRIVER !== 'postgres') return;
