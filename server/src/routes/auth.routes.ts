@@ -9,14 +9,15 @@ import {
   changePasswordHandler,
 } from '../controllers/auth.controller.js';
 import { authenticate, requireAuth } from '../middleware/auth.middleware.js';
+import { loginRateLimiter, registrationRateLimiter } from '../middleware/rateLimit.middleware.js';
 
 const router = Router();
 
 // Public Authentication Endpoints
-router.post('/register', registerHandler);
-router.post('/register-hospital', registerHospitalHandler);
-router.post('/login', loginHandler);
-router.post('/google', googleLoginHandler);
+router.post('/register', registrationRateLimiter, registerHandler);
+router.post('/register-hospital', registrationRateLimiter, registerHospitalHandler);
+router.post('/login', loginRateLimiter, loginHandler);
+router.post('/google', loginRateLimiter, googleLoginHandler);
 
 // Protected Identity & Profile Endpoints
 router.get('/me', authenticate, requireAuth, getMeHandler);
