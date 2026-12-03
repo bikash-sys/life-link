@@ -235,6 +235,30 @@ const FETCH_TIMEOUT_MS = 8000;
 const SEARCH_THROTTLE_MS = 60 * 1000; // 60s per-facility search throttle
 const STALE_THRESHOLD_MS = 5 * 60 * 1000; // 5 minutes stale threshold
 const BACKGROUND_SYNC_INTERVAL_MS = 2 * 60 * 1000; // 2 minutes
+const SYNC_TX_MAX_WAIT_MS = 10000;
+const SYNC_TX_TIMEOUT_MS = 30000;
+const SYNC_BATCH_CHUNK_SIZE = 100;
+const SYNC_UPDATE_CONCURRENCY = 20;
+
+function isTransientTxError(err: any): boolean {
+  const code = err?.code;
+  const msg = String(err?.message || '').toLowerCase();
+  return (
+    code === 'P2028' ||
+    code === 'P1001' ||
+    code === 'P1008' ||
+    msg.includes('expired transaction') ||
+    msg.includes('transaction already closed') ||
+    msg.includes('connection')
+  );
+}
+
+async function runChunked<T>(items: T[], chunkSize: number, fn: (item: T) => Promise<unknown>): Promise<void> {
+  for (let i = 0; i < items.length; i += chunkSize) {
+    const slice = items.slice(i, i + chunkSize);
+    await Promise.all(slice.map((item) => fn(item)));
+  }
+}
 
 const inFlightSyncs = new Set<string>();
 const lastSearchRefreshMap = new Map<string, number>();
@@ -760,201 +784,265 @@ export class GoogleSheetsService {
         (facility.sheetMapping as SheetColumnMapping) || undefined
       );
 
+      // 1. Pre-resolve all BloodComponent and Medicine catalog IDs OUTSIDE the inventory transaction
+      const activeBloodRows = preview.bloodRows.filter((r) => !r.isExpired);
+      const missingCompCodes = Array.from(
+        new Set(activeBloodRows.filter((r) => !r.componentId).map((r) => r.componentCode))
+      );
+      const compIdByCode = new Map<string, string>();
+      if (missingCompCodes.length > 0) {
+        const existingComps = await prisma.bloodComponent.findMany({
+          select: { id: true, code: true },
+        });
+        for (const c of existingComps) compIdByCode.set(c.code.toUpperCase(), c.id);
+
+        const toCreateComps = missingCompCodes
+          .filter((code) => !compIdByCode.has(code.toUpperCase()))
+          .map((code) => {
+            const spec = BLOOD_COMPONENT_SPECS.find((s) => s.canonicalCode === code);
+            return {
+              code,
+              name: spec?.defaultName || code,
+              defaultShelfLifeDays: spec?.defaultShelfLifeDays || 35,
+              storageTempCelsius: spec?.storageTempCelsius || '2°C to 6°C',
+            };
+          });
+        if (toCreateComps.length > 0) {
+          await prisma.bloodComponent.createMany({ data: toCreateComps, skipDuplicates: true });
+          const refreshedComps = await prisma.bloodComponent.findMany({
+            select: { id: true, code: true },
+          });
+          for (const c of refreshedComps) compIdByCode.set(c.code.toUpperCase(), c.id);
+        }
+      }
+
+      const activeMedRows = preview.medicineRows.filter((r) => !r.isExpired);
+      const medKey = (name: string, strength: string) =>
+        `${name.trim().toLowerCase()}||${strength.trim().toLowerCase()}`;
+      const medIdByKey = new Map<string, string>();
+      const unresolvedMeds = activeMedRows.filter((r) => !r.medicineId);
+      if (unresolvedMeds.length > 0) {
+        const allMeds = await prisma.medicine.findMany({
+          select: { id: true, name: true, strength: true },
+        });
+        for (const m of allMeds) medIdByKey.set(medKey(m.name, m.strength), m.id);
+
+        const newMedMap = new Map<string, { name: string; genericName: string; dosageForm: DosageForm; strength: string }>();
+        for (const r of unresolvedMeds) {
+          const k = medKey(r.medicineName, r.strength);
+          if (!medIdByKey.has(k) && !newMedMap.has(k)) {
+            newMedMap.set(k, {
+              name: r.medicineName,
+              genericName: r.genericName,
+              dosageForm: r.dosageForm,
+              strength: r.strength,
+            });
+          }
+        }
+        if (newMedMap.size > 0) {
+          await prisma.medicine.createMany({
+            data: Array.from(newMedMap.values()),
+            skipDuplicates: true,
+          });
+          const refreshedMeds = await prisma.medicine.findMany({
+            select: { id: true, name: true, strength: true },
+          });
+          for (const m of refreshedMeds) medIdByKey.set(medKey(m.name, m.strength), m.id);
+        }
+      }
+
       const todayIso = new Date().toISOString().split('T')[0];
       const todayDate = new Date(`${todayIso}T00:00:00Z`);
 
-      await prisma.$transaction(async (tx) => {
-        // Sync Blood Inventory batches
-        const existingBlood = await tx.bloodInventory.findMany({ where: { facilityId } });
-        const seenBloodBatches = new Set<string>();
+      // 2. Run atomic bulk inventory sync inside a fast, bounded transaction with retry on transient errors
+      const executeInventoryTx = () =>
+        prisma.$transaction(
+          async (tx) => {
+            const [existingBlood, existingMeds] = await Promise.all([
+              tx.bloodInventory.findMany({ where: { facilityId } }),
+              tx.medicineInventory.findMany({ where: { facilityId } }),
+            ]);
 
-        for (const row of preview.bloodRows) {
-          seenBloodBatches.add(row.batchNumber);
-          const match = existingBlood.find((b) => b.batchNumber === row.batchNumber);
+            const bloodByBatch = new Map(existingBlood.map((b) => [b.batchNumber, b]));
+            const seenBloodBatches = new Set<string>();
+            const bloodCreates: any[] = [];
+            const bloodUpdates: Array<{ id: string; data: any }> = [];
 
-          // Never insert new expired rows (respects chk_blood_expiry: expiry_date > collection_date)
-          if (row.isExpired) {
-            if (match) {
-              await tx.bloodInventory.update({
-                where: { id: match.id },
-                data: {
-                  totalUnits: match.reservedUnits,
-                  status: 'EXPIRED',
-                },
+            for (const row of preview.bloodRows) {
+              seenBloodBatches.add(row.batchNumber);
+              const match = bloodByBatch.get(row.batchNumber);
+
+              if (row.isExpired) {
+                if (match && (match.status !== 'EXPIRED' || match.totalUnits !== match.reservedUnits)) {
+                  bloodUpdates.push({
+                    id: match.id,
+                    data: { totalUnits: match.reservedUnits, status: 'EXPIRED' },
+                  });
+                }
+                continue;
+              }
+
+              const componentId = row.componentId || compIdByCode.get(row.componentCode.toUpperCase());
+              if (!componentId) continue;
+
+              const reserved = match ? match.reservedUnits : 0;
+              const totalUnits = Math.max(row.unitsAvailable, reserved);
+              const expObj = new Date(`${row.expiryDate}T00:00:00Z`);
+              const collectionDate =
+                expObj.getTime() <= todayDate.getTime()
+                  ? new Date(expObj.getTime() - 86400000)
+                  : todayDate;
+
+              if (match) {
+                const safeCollection =
+                  match.collectionDate && match.collectionDate.getTime() >= expObj.getTime()
+                    ? new Date(expObj.getTime() - 86400000)
+                    : undefined;
+                bloodUpdates.push({
+                  id: match.id,
+                  data: {
+                    componentId,
+                    bloodGroup: bloodGroupToPrisma[row.bloodGroup],
+                    totalUnits,
+                    expiryDate: expObj,
+                    ...(safeCollection ? { collectionDate: safeCollection } : {}),
+                    storageLocation: row.storageLocation,
+                    status: 'AVAILABLE',
+                  },
+                });
+              } else {
+                bloodCreates.push({
+                  facilityId,
+                  componentId,
+                  bloodGroup: bloodGroupToPrisma[row.bloodGroup],
+                  batchNumber: row.batchNumber,
+                  totalUnits,
+                  reservedUnits: 0,
+                  collectionDate,
+                  expiryDate: expObj,
+                  storageLocation: row.storageLocation,
+                  status: 'AVAILABLE',
+                });
+              }
+            }
+
+            for (const existing of existingBlood) {
+              if (!seenBloodBatches.has(existing.batchNumber) && existing.totalUnits !== existing.reservedUnits) {
+                bloodUpdates.push({
+                  id: existing.id,
+                  data: { totalUnits: existing.reservedUnits },
+                });
+              }
+            }
+
+            for (let i = 0; i < bloodCreates.length; i += SYNC_BATCH_CHUNK_SIZE) {
+              await tx.bloodInventory.createMany({
+                data: bloodCreates.slice(i, i + SYNC_BATCH_CHUNK_SIZE),
+                skipDuplicates: true,
               });
             }
-            continue;
-          }
+            await runChunked(bloodUpdates, SYNC_UPDATE_CONCURRENCY, (u) =>
+              tx.bloodInventory.update({ where: { id: u.id }, data: u.data })
+            );
 
-          let componentId = row.componentId;
-          if (!componentId) {
-            const existingComp = await tx.bloodComponent.findFirst({
-              where: { code: { equals: row.componentCode, mode: 'insensitive' } },
-            });
-            if (existingComp) {
-              componentId = existingComp.id;
-            } else {
-              const spec = BLOOD_COMPONENT_SPECS.find((s) => s.canonicalCode === row.componentCode);
-              const createdComp = await tx.bloodComponent.create({
-                data: {
-                  code: row.componentCode,
-                  name: spec?.defaultName || row.componentCode,
-                  defaultShelfLifeDays: spec?.defaultShelfLifeDays || 35,
-                  storageTempCelsius: spec?.storageTempCelsius || '2°C to 6°C',
-                },
-              });
-              componentId = createdComp.id;
+            // Medicine Inventory
+            const medByBatch = new Map(existingMeds.map((m) => [m.batchNumber, m]));
+            const seenMedBatches = new Set<string>();
+            const medCreates: any[] = [];
+            const medUpdates: Array<{ id: string; data: any }> = [];
+
+            for (const row of preview.medicineRows) {
+              seenMedBatches.add(row.batchNumber);
+              const match = medByBatch.get(row.batchNumber);
+
+              if (row.isExpired) {
+                if (match && (match.status !== 'EXPIRED' || match.totalUnits !== match.reservedUnits)) {
+                  medUpdates.push({
+                    id: match.id,
+                    data: { totalUnits: match.reservedUnits, status: 'EXPIRED' },
+                  });
+                }
+                continue;
+              }
+
+              const medicineId =
+                row.medicineId || medIdByKey.get(medKey(row.medicineName, row.strength));
+              if (!medicineId) continue;
+
+              const reserved = match ? match.reservedUnits : 0;
+              const totalUnits = Math.max(row.quantity, reserved);
+              const expObj = new Date(`${row.expiryDate}T00:00:00Z`);
+
+              if (match) {
+                medUpdates.push({
+                  id: match.id,
+                  data: {
+                    medicineId,
+                    totalUnits,
+                    expiryDate: expObj,
+                    status: 'AVAILABLE',
+                  },
+                });
+              } else {
+                medCreates.push({
+                  facilityId,
+                  medicineId,
+                  batchNumber: row.batchNumber,
+                  totalUnits,
+                  reservedUnits: 0,
+                  expiryDate: expObj,
+                  storageLocation: 'Hospital Pharmacy',
+                  status: 'AVAILABLE',
+                });
+              }
             }
-          }
 
-          const reserved = match ? match.reservedUnits : 0;
-          const totalUnits = Math.max(row.unitsAvailable, reserved);
-          const expObj = new Date(`${row.expiryDate}T00:00:00Z`);
-          // Ensure collectionDate < expiryDate to always satisfy chk_blood_expiry
-          const collectionDate =
-            expObj.getTime() <= todayDate.getTime()
-              ? new Date(expObj.getTime() - 86400000)
-              : todayDate;
+            for (const existing of existingMeds) {
+              if (!seenMedBatches.has(existing.batchNumber) && existing.totalUnits !== existing.reservedUnits) {
+                medUpdates.push({
+                  id: existing.id,
+                  data: { totalUnits: existing.reservedUnits },
+                });
+              }
+            }
 
-          if (match) {
-            const safeCollection =
-              match.collectionDate && match.collectionDate.getTime() >= expObj.getTime()
-                ? new Date(expObj.getTime() - 86400000)
-                : undefined;
-            await tx.bloodInventory.update({
-              where: { id: match.id },
-              data: {
-                componentId,
-                bloodGroup: bloodGroupToPrisma[row.bloodGroup],
-                totalUnits,
-                expiryDate: expObj,
-                ...(safeCollection ? { collectionDate: safeCollection } : {}),
-                storageLocation: row.storageLocation,
-                status: 'AVAILABLE',
-              },
-            });
-          } else {
-            await tx.bloodInventory.create({
-              data: {
-                facilityId,
-                componentId,
-                bloodGroup: bloodGroupToPrisma[row.bloodGroup],
-                batchNumber: row.batchNumber,
-                totalUnits,
-                reservedUnits: 0,
-                collectionDate,
-                expiryDate: expObj,
-                storageLocation: row.storageLocation,
-                status: 'AVAILABLE',
-              },
-            });
-          }
-        }
-
-        for (const existing of existingBlood) {
-          if (!seenBloodBatches.has(existing.batchNumber)) {
-            await tx.bloodInventory.update({
-              where: { id: existing.id },
-              data: { totalUnits: existing.reservedUnits },
-            });
-          }
-        }
-
-        // Sync Medicine Inventory batches (creating catalog medicine entry if needed)
-        const existingMeds = await tx.medicineInventory.findMany({ where: { facilityId } });
-        const seenMedBatches = new Set<string>();
-
-        for (const row of preview.medicineRows) {
-          seenMedBatches.add(row.batchNumber);
-          const match = existingMeds.find((m) => m.batchNumber === row.batchNumber);
-
-          // Skip creating new expired medicine batches; mark existing ones EXPIRED safely
-          if (row.isExpired) {
-            if (match) {
-              await tx.medicineInventory.update({
-                where: { id: match.id },
-                data: {
-                  totalUnits: match.reservedUnits,
-                  status: 'EXPIRED',
-                },
+            for (let i = 0; i < medCreates.length; i += SYNC_BATCH_CHUNK_SIZE) {
+              await tx.medicineInventory.createMany({
+                data: medCreates.slice(i, i + SYNC_BATCH_CHUNK_SIZE),
+                skipDuplicates: true,
               });
             }
-            continue;
-          }
+            await runChunked(medUpdates, SYNC_UPDATE_CONCURRENCY, (u) =>
+              tx.medicineInventory.update({ where: { id: u.id }, data: u.data })
+            );
 
-          let medicineId = row.medicineId;
-          if (!medicineId) {
-            const foundOrCreated = await tx.medicine.findFirst({
-              where: {
-                name: { equals: row.medicineName, mode: 'insensitive' },
-                strength: { equals: row.strength, mode: 'insensitive' },
-              },
-            });
-            if (foundOrCreated) {
-              medicineId = foundOrCreated.id;
-            } else {
-              const createdMed = await tx.medicine.create({
-                data: {
-                  name: row.medicineName,
-                  genericName: row.genericName,
-                  dosageForm: row.dosageForm,
-                  strength: row.strength,
-                },
-              });
-              medicineId = createdMed.id;
-            }
-          }
-
-          const reserved = match ? match.reservedUnits : 0;
-          const totalUnits = Math.max(row.quantity, reserved);
-          const expObj = new Date(`${row.expiryDate}T00:00:00Z`);
-
-          if (match) {
-            await tx.medicineInventory.update({
-              where: { id: match.id },
+            await tx.facility.update({
+              where: { id: facilityId },
               data: {
-                medicineId,
-                totalUnits,
-                expiryDate: expObj,
-                status: 'AVAILABLE',
+                syncStatus: 'SUCCESS',
+                lastSyncAt: new Date(),
+                lastSuccessfulSyncAt: new Date(),
+                lastSyncError: null,
+                isStale: false,
               },
             });
-          } else {
-            await tx.medicineInventory.create({
-              data: {
-                facilityId,
-                medicineId,
-                batchNumber: row.batchNumber,
-                totalUnits,
-                reservedUnits: 0,
-                expiryDate: expObj,
-                storageLocation: 'Hospital Pharmacy',
-                status: 'AVAILABLE',
-              },
-            });
-          }
-        }
-
-        for (const existing of existingMeds) {
-          if (!seenMedBatches.has(existing.batchNumber)) {
-            await tx.medicineInventory.update({
-              where: { id: existing.id },
-              data: { totalUnits: existing.reservedUnits },
-            });
-          }
-        }
-
-        await tx.facility.update({
-          where: { id: facilityId },
-          data: {
-            syncStatus: 'SUCCESS',
-            lastSyncAt: new Date(),
-            lastSuccessfulSyncAt: new Date(),
-            lastSyncError: null,
-            isStale: false,
           },
-        });
-      });
+          { maxWait: SYNC_TX_MAX_WAIT_MS, timeout: SYNC_TX_TIMEOUT_MS }
+        );
+
+      const maxAttempts = 3;
+      for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+        try {
+          await executeInventoryTx();
+          break;
+        } catch (txErr) {
+          if (attempt < maxAttempts && isTransientTxError(txErr)) {
+            await new Promise((r) => setTimeout(r, 150 * attempt));
+            continue;
+          }
+          throw txErr;
+        }
+      }
 
       return { synced: true, preview };
     } catch (err: any) {
